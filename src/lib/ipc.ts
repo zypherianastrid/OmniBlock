@@ -348,8 +348,8 @@ let browserSystemMode: SystemModeConfig = {
 };
 
 const VISUAL_FIXTURE_BROWSERS: BrowserEntry[] = [
-  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.0.0', nativeHostRegistered: true },
-  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.0.0', nativeHostRegistered: true },
+  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.1.0', nativeHostRegistered: true },
+  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.1.0', nativeHostRegistered: true },
   { id: 'edge', name: 'Edge', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
   { id: 'brave', name: 'Brave', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
 ];
@@ -576,7 +576,7 @@ export const ipc = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        version: '1.0.0',
+        version: '1.1.0',
         osArch: 'windows x86_64',
         dataDir: '%LOCALAPPDATA%\\OmniBlock',
         logDir: '%LOCALAPPDATA%\\OmniBlock\\logs',
@@ -606,7 +606,7 @@ export const ipc = {
     if (!isTauriRuntime()) {
       return {
         status: 'disabled',
-        currentVersion: '1.0.0',
+        currentVersion: '1.1.0',
         latestVersion: null,
         message: 'Server pembaruan belum dikonfigurasi pada build ini.',
       };
@@ -918,7 +918,7 @@ export const ipc = {
     if (!isTauriRuntime()) {
       browserListState = browserListState.map((b) =>
         b.id === id
-          ? { ...b, extensionInstalled: true, extensionVersion: '1.0.0', nativeHostRegistered: true }
+          ? { ...b, extensionInstalled: true, extensionVersion: '1.1.0', nativeHostRegistered: true }
           : b,
       );
       const browser = browserListState.find((b) => b.id === id) ?? browserListState[0]!;

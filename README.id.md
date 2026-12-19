@@ -6,11 +6,12 @@
   <p><strong>Pemblokir Iklan, Pelacak & Malware Seluruh Sistem untuk Windows 10/11 — dengan Ekstensi Pendamping Browser MV3</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0"><img src="docs/badges/release-id.svg" alt="Rilis v1.0.0" height="30" /></a>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.0"><img src="docs/badges/release-id.svg" alt="Rilis v1.1.0" height="30" /></a>
     <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
     <img src="docs/badges/privacy-id.svg" alt="Tanpa Telemetri" height="30" />
     <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
     <img src="docs/badges/extension-id.svg" alt="Ekstensi Manifest V3" height="30" />
+    <a href="LICENSE"><img src="docs/badges/license-id.svg" alt="Lisensi MIT" height="30" /></a>
   </p>
 
   <p>
@@ -24,14 +25,15 @@
 
 ## Ringkasan
 
-**OmniBlock v1.0.0** adalah aplikasi desktop pemblokir iklan, pelacak, dan domain berbahaya yang **100% gratis dan offline-first** untuk **Windows 10/11 (x64)**, lengkap dengan **ekstensi pendamping browser Manifest V3** (Google Chrome, Edge, Brave, dan Firefox). Aplikasi ini menggabungkan engine filter Rust berkecepatan tinggi (`adblock`), DNS sinkhole lokal, proxy filter HTTP/HTTPS opsional dengan Root CA unik terenkripsi DPAPI, atribusi per aplikasi, manajemen multi-profil, serta sinkronisasi Native Messaging secara real-time — **tanpa akun, tanpa langganan, dan tanpa telemetri**.
+**OmniBlock v1.1.0** adalah aplikasi desktop pemblokir iklan, pelacak, dan domain berbahaya yang **100% gratis dan offline-first** untuk **Windows 10/11 (x64)**, lengkap dengan **ekstensi pendamping browser Manifest V3** (Google Chrome, Edge, Brave, dan Firefox). Aplikasi ini menggabungkan engine filter Rust berkecepatan tinggi (`adblock`), DNS sinkhole lokal, proxy filter HTTP/HTTPS opsional dengan Root CA unik terenkripsi DPAPI, atribusi per aplikasi, manajemen multi-profil, serta sinkronisasi Native Messaging secara real-time — **tanpa akun, tanpa langganan, dan tanpa telemetri**.
 
 ---
 
 ## Unduh
 
-- **Rilis Terbaru:** [`OmniBlock_1.0.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0) (Windows 10/11 64-bit, Installer NSIS)
-- **Checksum:** Tersedia sebagai `OmniBlock_1.0.0_x64-setup.exe.sha256` di halaman Releases.
+- **Rilis Terbaru:** [`OmniBlock_1.1.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.0) (Windows 10/11 64-bit, Installer NSIS)
+- **Checksum:** Tersedia sebagai `OmniBlock_1.1.0_x64-setup.exe.sha256` di halaman Releases.
+- **Catatan Perubahan:** Lihat [`CHANGELOG.md`](CHANGELOG.md) untuk riwayat rilis lengkap.
 - **Ekstensi Browser:** Otomatis terbundel di `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (dan `firefox`). Muat melalui Mode Pengembang (*Load unpacked*) di `chrome://extensions`.
 
 ---
@@ -59,7 +61,7 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 | ![Statistik](docs/screenshots/stats.png) | ![Bantuan](docs/screenshots/help.png) |
 
 ### Pengaturan (Mode Terang & Gelap)
-| Pengaturan — Mode Terang (`Versi 1.0.0`) | Pengaturan — Mode Gelap (`Versi 1.0.0`) |
+| Pengaturan — Mode Terang (`Versi 1.1.0`) | Pengaturan — Mode Gelap (`Versi 1.1.0`) |
 | :---: | :---: |
 | ![Pengaturan Terang](docs/screenshots/settings-light.png) | ![Pengaturan Gelap](docs/screenshots/settings-dark.png) |
 
@@ -105,7 +107,7 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 
 ## Perbandingan dengan Kompetitor
 
-| Fitur | **OmniBlock v1.0.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| Fitur | **OmniBlock v1.1.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Pemblokiran aplikasi Windows seluruh sistem** | ✅ Ya | ❌ Hanya browser | ✅ Ya | ❌ Hanya browser | ❌ Hanya browser | ⚠️ Hanya DNS |
 | **Ekstensi Pendamping MV3** | ✅ Termasuk | ✅ MV2/Lite | ✅ Opsional | ✅ Bawaan | ✅ Ya | ❌ Tidak |
@@ -225,4 +227,5 @@ pnpm tauri build    # Build binary & installer NSIS x64
 
 ## Lisensi & Rilis
 
-Dibangun untuk perlindungan desktop Windows yang cepat, gratis, privat, dan offline-first. Unduh installer resmi serta hash SHA-256 pada halaman [Releases](https://github.com/zypherianastrid/OmniBlock/releases).
+Dirilis di bawah [**Lisensi MIT**](LICENSE) — Hak Cipta © 2026 zyphee (`zypherianastrid`).
+Lihat [`CHANGELOG.md`](CHANGELOG.md) untuk riwayat versi dan unduh installer resmi serta hash SHA-256 pada halaman [Releases](https://github.com/zypherianastrid/OmniBlock/releases).

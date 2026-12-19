@@ -6,11 +6,12 @@
   <p><strong>System-wide Ad, Tracker & Malware Blocker for Windows 10/11 — with MV3 Browser Companion Extension</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0"><img src="docs/badges/release.svg" alt="Release v1.0.0" height="30" /></a>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.0"><img src="docs/badges/release.svg" alt="Release v1.1.0" height="30" /></a>
     <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
     <img src="docs/badges/privacy.svg" alt="Zero Telemetry" height="30" />
     <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
     <img src="docs/badges/extension.svg" alt="Manifest V3 Extension" height="30" />
+    <a href="LICENSE"><img src="docs/badges/license.svg" alt="MIT License" height="30" /></a>
   </p>
 
   <p>
@@ -24,14 +25,15 @@
 
 ## Overview
 
-**OmniBlock v1.0.0** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, per-app traffic attribution, multi-profile management, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
+**OmniBlock v1.1.0** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, per-app traffic attribution, multi-profile management, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
 
 ---
 
 ## Download
 
-- **Latest Release:** [`OmniBlock_1.0.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0) (Windows 10/11 64-bit, NSIS Installer)
-- **Checksums:** Included as `OmniBlock_1.0.0_x64-setup.exe.sha256` in the release assets.
+- **Latest Release:** [`OmniBlock_1.1.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.0) (Windows 10/11 64-bit, NSIS Installer)
+- **Checksums:** Included as `OmniBlock_1.1.0_x64-setup.exe.sha256` in the release assets.
+- **Changelog:** See [`CHANGELOG.md`](CHANGELOG.md) for full release notes.
 - **Browser Extension:** Bundled automatically in `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (and `firefox`). Load via Developer Mode (*Load unpacked*) from `chrome://extensions`.
 
 ---
@@ -59,7 +61,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 | ![Statistics](docs/screenshots/stats.png) | ![Help](docs/screenshots/help.png) |
 
 ### Settings (Light & Dark Themes)
-| Settings — Light Mode (`Version 1.0.0`) | Settings — Dark Mode (`Version 1.0.0`) |
+| Settings — Light Mode (`Version 1.1.0`) | Settings — Dark Mode (`Version 1.1.0`) |
 | :---: | :---: |
 | ![Settings Light](docs/screenshots/settings-light.png) | ![Settings Dark](docs/screenshots/settings-dark.png) |
 
@@ -105,7 +107,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 
 ## Comparison with Competitors
 
-| Feature | **OmniBlock v1.0.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| Feature | **OmniBlock v1.1.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **System-wide Windows app blocking** | ✅ Yes | ❌ Browser only | ✅ Yes | ❌ Browser only | ❌ Browser only | ⚠️ DNS only |
 | **MV3 Browser Companion Extension** | ✅ Included | ✅ MV2/Lite | ✅ Optional | ✅ Built-in | ✅ Yes | ❌ No |
@@ -256,4 +258,5 @@ pnpm tauri build
 
 ## License
 
-Built for privacy-first, offline-first Windows desktop protection. See repository releases for compiled installers and SHA-256 verification hashes.
+Licensed under the [**MIT License**](LICENSE) — Copyright © 2026 zyphee (`zypherianastrid`).
+See [`CHANGELOG.md`](CHANGELOG.md) for version history and repository releases for compiled installers and SHA-256 verification hashes.

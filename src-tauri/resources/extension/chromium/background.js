@@ -877,7 +877,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({
         ok: true,
         payload: {
-          version: '1.0.0',
+          version: '1.1.0',
           exportedAt: new Date().toISOString(),
           features: state.features,
           sitePausedHosts: state.sitePausedHosts,
