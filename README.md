@@ -94,8 +94,9 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 - **Native Messaging Sync (< 1 MiB budget):** Syncs prioritized DNR rules, auth allowlists, user exceptions, cosmetic rules, and pause state seamlessly with the desktop app while staying strictly inside Chrome's 1 MiB native messaging limit.
 - **Static + Dynamic DNR Protection:** Ships with a built-in static baseline ruleset (`108` rules) so blocking works even in standalone mode when the desktop app is closed.
 - **Built-in Absolute Enable Right Click & Copy:** Automatically enabled alongside adblock — removes `user-select: none`, clears inline `oncontextmenu`/`oncopy`/`onselectstart`/`ondragstart` locks, and keeps text selection/context menus working (while safely preserving inputs, code editors, auth/SSO pages, Google Docs, Figma, and Notion).
-- **YouTube & Meta Ad Blocking:** Dedicated `MAIN` world scripts (`yt_adblock.js`, `meta_adblock.js`) plus toggles for hiding Shorts and end cards.
-- **Popup & Redirect Shield:** Blocks popunders, click-jacking tabs, and anti-adblock detection walls.
+- **Auto Bypass Adblock Detector:** Automatically enabled by default (`adblock_bypass.js`) — removes anti-adblock overlays & walls (`#abDetectorModal`, `.fc-ab-root`, `#arlinablock`, `#uBO-wall`, etc.), clears scroll locks (`body--no-scroll`, `tp-modal-open`, `swal2-shown`), and bypasses both English & Indonesian detection prompts safely without touching auth/SSO pages.
+- **YouTube & Meta Ad Blocking:** Dedicated `MAIN` world scripts (`yt_adblock.js`, `meta_adblock.js`) plus toggles for hiding Shorts, end cards, and restoring normal YouTube video title typography (`Roboto`).
+- **Popup & Redirect Shield:** Blocks popunders and click-jacking tabs.
 - **Cookie Banner Hiding & URL Tracking Cleaner:** Auto-hides common GDPR/CMP banners and strips `utm_*`, `fbclid`, `gclid`, `igshid`, `si`, and more.
 - **Element Picker & Quick Zapper:** Right-click or click from the popup to permanently hide or temporarily zap page elements.
 - **Per-Site Whitelist, Global Pause, Tab Block Log & Backup:** Full JSON export/import of extension preferences, rules, and whitelist.
@@ -112,6 +113,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 | **Free / No Subscription** | ✅ 100% Free | ✅ Free | ❌ Paid license | ✅ Free | ⚠️ Freemium | ✅ Free |
 | **Offline-first / Zero Telemetry** | ✅ Yes | ✅ Yes | ⚠️ Optional | ⚠️ Opt-in stats | ⚠️ Acceptable Ads | ✅ Self-hosted |
 | **Built-in Enable Right Click & Copy** | ✅ Auto-active | ❌ No | ❌ No | ❌ No | ❌ No | ❌ No |
+| **Auto Bypass Adblock Detector** | ✅ Auto-active | ⚠️ Filter-based | ⚠️ Filter-based | ⚠️ Partial | ❌ No | ❌ No |
 | **Multi-Profile + 500 Custom Avatars** | ✅ Yes (URL & local) | ❌ No | ❌ No | ⚠️ Browser only | ❌ No | ❌ No |
 | **Custom Rules Editor & URL Tester** | ✅ Built-in | ✅ Logger | ✅ Filtering log | ❌ Basic | ⚠️ Basic | ⚠️ CLI / Web |
 | **Per-App Attribution & Stats** | ✅ Yes | ❌ No | ✅ Yes | ❌ No | ❌ No | ⚠️ Per-IP |

@@ -94,8 +94,9 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 - **Sinkronisasi Native Messaging (< 1 MiB):** Menyinkronkan aturan DNR prioritas, allowlist autentikasi, pengecualian pengguna, selektor kosmetik, dan status jeda secara aman di bawah batas keras 1 MiB Chrome.
 - **Proteksi DNR Statis + Dinamis:** Menyertakan ruleset baseline statis (`108` aturan) sehingga tetap memblokir di mode mandiri meski aplikasi desktop tidak aktif.
 - **Absolute Enable Right Click & Copy Bawaan:** Otomatis aktif bersama adblock — membuka blokir `user-select: none`, menghapus handler inline `oncontextmenu`/`oncopy`/`onselectstart`/`ondragstart`, serta menjaga fungsi input/editor teks/Google Docs/Figma/Notion/halaman login tetap aman.
-- **Pemblokir Iklan YouTube & Meta:** Skrip khusus `MAIN` world (`yt_adblock.js`, `meta_adblock.js`) plus toggle sembunyikan Shorts & kartu akhir.
-- **Perisai Popup, Redirect & Anti-Adblock:** Mencegah popunder, jebakan klik, dan dinding deteksi pemblokir iklan.
+- **Auto Bypass Adblock Detector:** Otomatis aktif secara bawaan (`adblock_bypass.js`) — menghapus dinding & overlay deteksi pemblokir iklan (`#abDetectorModal`, `.fc-ab-root`, `#arlinablock`, `#uBO-wall`, dll.), memulihkan scroll lock (`body--no-scroll`, `tp-modal-open`, `swal2-shown`), serta melewati peringatan deteksi bahasa Indonesia & Inggris tanpa mengganggu halaman login/SSO.
+- **Pemblokir Iklan YouTube & Meta:** Skrip khusus `MAIN` world (`yt_adblock.js`, `meta_adblock.js`) plus toggle sembunyikan Shorts, kartu akhir, dan pemulihan font judul YouTube normal (`Roboto`).
+- **Perisai Popup & Redirect:** Mencegah popunder dan jebakan klik.
 - **Sembunyikan Banner Cookie & Pembersih URL:** Menutup banner GDPR/CMP populer dan menghapus parameter pelacak (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`, dll.).
 - **Element Picker & Zapper Cepat:** Blokir elemen permanen atau hapus sementara langsung dari halaman web atau klik kanan.
 - **Whitelist Per Situs, Jeda Global, Log Tab & Cadangan JSON:** Ekspor/impor seluruh pengaturan ekstensi dalam format JSON.
@@ -112,6 +113,7 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 | **100% Gratis / Tanpa Langganan** | ✅ Ya | ✅ Gratis | ❌ Berbayar | ✅ Gratis | ⚠️ Freemium | ✅ Gratis |
 | **Offline-first / Tanpa Telemetri** | ✅ Ya | ✅ Ya | ⚠️ Opsional | ⚠️ Opt-in stats | ⚠️ Acceptable Ads | ✅ Self-hosted |
 | **Enable Right Click & Copy Bawaan** | ✅ Otomatis aktif | ❌ Tidak | ❌ Tidak | ❌ Tidak | ❌ Tidak | ❌ Tidak |
+| **Auto Bypass Adblock Detector** | ✅ Otomatis aktif | ⚠️ Berbasis filter | ⚠️ Berbasis filter | ⚠️ Parsial | ❌ Tidak | ❌ Tidak |
 | **Multi-Profil + 500 Avatar Kustom** | ✅ Ya (URL & lokal) | ❌ Tidak | ❌ Tidak | ⚠️ Hanya browser | ❌ Tidak | ❌ Tidak |
 | **Editor Aturan Kustom & Penguji URL** | ✅ Bawaan | ✅ Logger | ✅ Filtering log | ❌ Dasar | ⚠️ Dasar | ⚠️ CLI / Web |
 | **Statistik & Atribusi Per Aplikasi** | ✅ Ya | ❌ Tidak | ✅ Ya | ❌ Tidak | ❌ Tidak | ⚠️ Per-IP |
