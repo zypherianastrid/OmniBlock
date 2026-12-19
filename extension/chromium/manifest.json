@@ -80,7 +80,9 @@
       ],
       "js": ["popup_shield.js", "popup_blocker.js", "adblock_bypass.js", "enable_right_click.js"],
       "run_at": "document_start",
-      "world": "MAIN"
+      "world": "MAIN",
+      "all_frames": true,
+      "match_about_blank": true
     },
     {
       "matches": [
@@ -129,7 +131,9 @@
         "*://challenges.cloudflare.com/*"
       ],
       "js": ["content.js"],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
     },
     {
       "matches": ["<all_urls>"],

@@ -960,3 +960,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   })();
   return true;
 });
+
+// Fallback pengaman lintas-tab: tutup tab popunder iklan eksplisit yang lolos dari sandboxed iframe
+const POPUNDER_TAB_AD_RE =
+  /(?:popads\.net|popcash\.net|propellerads\.com|propu\.sh|monetag\.com|adsterra\.com|highperformanceformat\.com|topcreativeformat\.com|profitablegatecpm\.com|profitablecpmrate\.com|revenuecpmgate\.com|hilltopads\.net|clickadu\.com|galaksion\.com|clickadilla\.com|exoclick\.com|juicyads\.com|magsrv\.com|realsrv\.com|tsyndicate\.com|onclickalgo\.com|onclickperformance\.com|admaven\.com|adcash\.com|loanbixby\.com|leotardbossage\.com|shrinkearn\.com|klik\.fun|goratu\.site|akseskaiko\.cam|kegz\.site|menujupenta\.site|injd\.site|orangarab\.fun|edmondgroovy\.com|goid\.space|terbangrusia\.site|bergurukecina\.fun)/i;
+const recentOpenerTabs = new Map();
+
+function pruneRecentOpenerTabs() {
+  const cutoff = Date.now() - 8000;
+  for (const [id, ts] of recentOpenerTabs.entries()) {
+    if (ts < cutoff) recentOpenerTabs.delete(id);
+  }
+}
+
+chrome.tabs.onCreated.addListener((tab) => {
+  if (!tab || typeof tab.id !== 'number' || typeof tab.openerTabId !== 'number') return;
+  pruneRecentOpenerTabs();
+  recentOpenerTabs.set(tab.id, Date.now());
+  const url = String(tab.pendingUrl || tab.url || '');
+  if (url && POPUNDER_TAB_AD_RE.test(url)) {
+    void maybeClosePopunderTab(tab.id, url, tab.openerTabId);
+  }
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!changeInfo?.url) return;
+  pruneRecentOpenerTabs();
+  if (!recentOpenerTabs.has(tabId)) return;
+  if (POPUNDER_TAB_AD_RE.test(changeInfo.url)) {
+    void maybeClosePopunderTab(tabId, changeInfo.url, tab?.openerTabId);
+  }
+});
+
+async function maybeClosePopunderTab(tabId, url, openerTabId) {
+  try {
+    const state = await getExtState();
+    const isGlobalPaused = state.enabled === false || state.globalPausedUntil > Date.now();
+    if (isGlobalPaused || !state.features?.blockPopups) return;
+    recentOpenerTabs.delete(tabId);
+    await chrome.tabs.remove(tabId).catch(() => {});
+    if (typeof openerTabId === 'number') {
+      await recordTabBlockedEvents(openerTabId, '', [{ category: 'popup', detail: url.slice(0, 120) }]).catch(() => {});
+    }
+  } catch {}
+}
