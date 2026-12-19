@@ -1,18 +1,22 @@
 <div align="center">
-  <img src="omniblock.svg" alt="Logo OmniBlock" width="84" height="84" />
-  <h1>OmniBlock</h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/omniblock-dark.svg" />
+    <img src="omniblock.svg" alt="OmniBlock — Multi-Level Proxy • VPN • Adblock" width="320" />
+  </picture>
   <p><strong>Pemblokir Iklan, Pelacak & Malware Seluruh Sistem untuk Windows 10/11 — dengan Ekstensi Pendamping Browser MV3</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-5B3FD9?style=flat-square" alt="Rilis v1.0.0" /></a>
-    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?style=flat-square" alt="Windows 10/11 x64" />
-    <img src="https://img.shields.io/badge/telemetri-nol%20%2F%20offline--first-0B7A5C?style=flat-square" alt="Offline-first Tanpa Telemetri" />
-    <img src="https://img.shields.io/badge/stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-2A1B8F?style=flat-square" alt="Tauri 2 + Rust + React 19" />
-    <img src="https://img.shields.io/badge/ekstensi-Manifest%20V3-EA4335?style=flat-square" alt="Manifest V3" />
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0"><img src="docs/badges/release-id.svg" alt="Rilis v1.0.0" height="30" /></a>
+    <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
+    <img src="docs/badges/privacy-id.svg" alt="Tanpa Telemetri" height="30" />
+    <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
+    <img src="docs/badges/extension-id.svg" alt="Ekstensi Manifest V3" height="30" />
   </p>
 
   <p>
-    <a href="README.md">English</a> · <strong>Bahasa Indonesia</strong>
+    <a href="README.md"><img src="docs/badges/lang-en.svg" alt="Ganti ke English" height="34" /></a>
+    &nbsp;
+    <a href="README.id.md"><img src="docs/badges/lang-id-active.svg" alt="Bahasa Indonesia (Aktif)" height="34" /></a>
   </p>
 </div>
 

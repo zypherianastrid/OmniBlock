@@ -1,0 +1,84 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <title>OmniBlock Logo</title>
+
+  <defs>
+    
+    <linearGradient id="top-surface" x1="136" y1="42" x2="376" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8366F7" />
+      <stop offset="100%" stop-color="#6F51EC" />
+    </linearGradient>
+
+    <linearGradient id="left-wall" x1="136" y1="112" x2="256" y2="325" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6A4CE5" />
+      <stop offset="100%" stop-color="#5B3FD9" />
+    </linearGradient>
+
+    <linearGradient id="right-wall" x1="256" y1="112" x2="376" y2="325" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4D30C7" />
+      <stop offset="100%" stop-color="#4024B2" />
+    </linearGradient>
+
+    <linearGradient id="inner-left" x1="162" y1="73" x2="256" y2="169" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5538D1" />
+      <stop offset="100%" stop-color="#492CC2" />
+    </linearGradient>
+
+    <linearGradient id="inner-right" x1="256" y1="73" x2="350" y2="169" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4326B8" />
+      <stop offset="100%" stop-color="#381EA3" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect id="background" width="512" height="512" fill="none" />
+
+  
+  <g id="icon-mark">
+
+    
+    <g id="layer-top-cap">
+      <polygon id="top-cap-inner-left" points="256,73.72 162.85,127.50 162.85,161.50 176,169.09 176,137.81 256,91.62" fill="url(#inner-left)" />
+      <polygon id="top-cap-inner-right" points="256,73.72 349.15,127.50 349.15,161.50 336,169.09 336,137.81 256,91.62" fill="url(#inner-right)" />
+      <polygon id="top-cap-left" points="136,112 162.85,127.50 162.85,161.50 136,146" fill="url(#left-wall)" />
+      <polygon id="top-cap-right" points="376,112 349.15,127.50 349.15,161.50 376,146" fill="url(#right-wall)" />
+      <polygon id="top-cap-top" points="256,42.72 376,112 349.15,127.50 256,73.72 162.85,127.50 136,112" fill="url(#top-surface)" />
+    </g>
+
+    
+    <g id="layer-middle-wings">
+      <polygon id="mid-left-top" points="136,169 147.17,162.55 176,179.19 176,192.09" fill="url(#top-surface)" />
+      <polygon id="mid-left-front" points="136,169 176,192.09 176,220.09 136,197" fill="url(#left-wall)" />
+      <polygon id="mid-right-top" points="376,169 364.83,162.55 336,179.19 336,192.09" fill="#7255EE" />
+      <polygon id="mid-right-front" points="376,169 336,192.09 336,220.09 376,197" fill="url(#right-wall)" />
+    </g>
+
+    
+    <g id="layer-bottom-base">
+      <polygon id="bottom-base-top" points="136,220 147.17,213.55 256,276.38 364.83,213.55 376,220 256,289.28" fill="url(#top-surface)" />
+      <polygon id="bottom-base-left" points="136,220 256,289.28 256,325.28 136,256" fill="url(#left-wall)" />
+      <polygon id="bottom-base-right" points="376,220 256,289.28 256,325.28 376,256" fill="url(#right-wall)" />
+    </g>
+
+    
+    <g id="layer-inner-core">
+      
+      <path id="core-base" fill-rule="evenodd" fill="#5B3FD9" d="M256,110.10 L320,147.05 L320,220.95 L256,257.90 L192,220.95 L192,147.05 Z
+           M256,147.05 L224,165.52 L224,202.48 L256,220.95 L288,202.48 L288,165.52 Z" />
+
+      
+      <polygon id="core-facet-tl" points="192,147.05 256,110.10 256,147.05 224,165.52" fill="#7457EF" />
+      <polygon id="core-facet-l" points="192,220.95 192,147.05 224,165.52 224,202.48" fill="#6346E2" />
+      <polygon id="core-facet-bl" points="256,257.90 192,220.95 224,202.48 256,220.95" fill="#5B3FD9" />
+      <polygon id="core-facet-tr" points="256,110.10 320,147.05 288,165.52 256,147.05" fill="#593CD5" />
+      <polygon id="core-facet-r" points="320,147.05 320,220.95 288,202.48 288,165.52" fill="#472BBD" />
+      <polygon id="core-facet-br" points="320,220.95 256,257.90 256,220.95 288,202.48" fill="#4226B6" />
+    </g>
+
+  </g>
+
+  
+  <g id="typography" text-anchor="middle">
+    <text id="wordmark" x="256" y="408" font-family="&#39;Plus Jakarta Sans&#39;, &#39;Poppins&#39;, &#39;Montserrat&#39;, &#39;Segoe UI&#39;, system-ui, sans-serif" font-size="66" font-weight="700" letter-spacing="-1.5" fill="#9D87FF">OmniBlock</text>
+    <text id="tagline" x="256" y="446" font-family="&#39;Plus Jakarta Sans&#39;, &#39;Poppins&#39;, &#39;Montserrat&#39;, &#39;Segoe UI&#39;, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2.4" fill="#C7BEF5">MULTI-LEVEL PROXY â€¢ VPN â€¢ ADBLOCK</text>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="149" height="34" viewBox="0 0 149 34" role="img" aria-label="Bahasa Indonesia">
+  <title>Bahasa Indonesia</title>
+  <rect x="0.5" y="0.5" width="148" height="33" rx="17" fill="#181826" stroke="#33334D"/>
+  <defs><clipPath id="fc-id"><circle cx="8" cy="8" r="8"/></clipPath></defs><g transform="translate(10.0, 9.0)"><g clip-path="url(#fc-id)"><rect width="16" height="8" fill="#DC2626"/><rect y="8" width="16" height="8" fill="#FFFFFF"/></g><circle cx="8" cy="8" r="7.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.35"/></g>
+  <text x="34" y="21.2" fill="#CFCDE4" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="600" letter-spacing="0.1">Bahasa Indonesia</text>
+  
+</svg>

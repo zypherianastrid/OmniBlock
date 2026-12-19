@@ -84,6 +84,13 @@
     'grid-shelf-view-model:has(a[href^="/shorts/"])',
   ];
 
+  const YT_NORMAL_FONT_CSS = [
+    'h1.ytd-watch-metadata, h1.ytd-watch-metadata yt-formatted-string, #title h1.ytd-watch-metadata, ytd-rich-grid-media #video-title, ytd-video-renderer #video-title, ytd-compact-video-renderer #video-title {',
+    '  font-family: "Roboto", "YouTube Sans", Arial, sans-serif !important;',
+    '  font-variation-settings: normal !important;',
+    '}',
+  ].join('\n');
+
   const YT_ENDCARDS_CSS = [
     '.ytp-ce-element',
     '.ytp-endscreen-content',
@@ -733,6 +740,7 @@
   }
   if (isYouTube) {
     injectStyle('youtube-fast', YOUTUBE_AD_CSS);
+    injectRawStyle('yt-normal-font', YT_NORMAL_FONT_CSS);
   } else if (isFacebook) {
     injectStyle('meta-fb-fast', FACEBOOK_AD_CSS);
   } else if (isInstagram) {
@@ -808,6 +816,7 @@
       rm('cookie-banners');
       rm('yt-shorts');
       rm('yt-endcards');
+      rm('yt-normal-font');
       rm('youtube-fast');
       return;
     }
@@ -817,6 +826,7 @@
       rm('cookie-banners');
     }
     if (isYouTube) {
+      injectRawStyle('yt-normal-font', YT_NORMAL_FONT_CSS);
       if (f.ytAdblock) injectStyle('youtube-fast', YOUTUBE_AD_CSS);
       else rm('youtube-fast');
       if (f.ytHideShorts) injectStyle('yt-shorts', YT_SHORTS_CSS);
