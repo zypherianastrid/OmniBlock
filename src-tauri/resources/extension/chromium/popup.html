@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OmniBlock</title>
+    <style>
+      :root {
+        --bg: #f5f5f9;
+        --surface: #ffffff;
+        --surface-2: #f1f0f6;
+        --border: rgba(20, 18, 31, 0.08);
+        --text: #14121f;
+        --muted: #6b6b78;
+        --brand: #5b3fd9;
+        --brand-dark: #4a32c8;
+        --brand-soft: #f1eeff;
+        --ok: #12805c;
+        --ok-soft: #e3f7ef;
+        --warn: #8a5a00;
+        --warn-soft: #fff6e0;
+        --danger: #c9372c;
+        --danger-soft: #fde8e6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141622;
+          --surface: #1c1f2e;
+          --surface-2: #25283b;
+          --border: rgba(255, 255, 255, 0.08);
+          --text: #f2f2f8;
+          --muted: #9698ae;
+          --brand: #7b61f0;
+          --brand-dark: #5b3fd9;
+          --brand-soft: #2a234e;
+          --ok: #4cd9b0;
+          --ok-soft: #133329;
+          --warn: #f6c453;
+          --warn-soft: #332712;
+          --danger: #f29b89;
+          --danger-soft: #3b1e1c;
+        }
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        width: 356px;
+        margin: 0;
+        padding: 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        font-size: 12.5px;
+        line-height: 1.4;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .logo {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        flex: 0 0 auto;
+      }
+      .title {
+        font-size: 15px;
+        line-height: 18px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .subtitle {
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .conn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 600;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+      }
+      .dot[data-state="paused"] {
+        background: var(--warn);
+      }
+      .dot[data-state="offline"] {
+        background: var(--muted);
+      }
+
+      /* Tabs */
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--surface-2);
+        margin-bottom: 12px;
+      }
+      .tab-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .tab-btn[aria-selected="true"] {
+        background: var(--surface);
+        color: var(--brand);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      /* Hero Power Card */
+      .hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px;
+        border-radius: 16px;
+        background: linear-gradient(155deg, #7b61f0, #4a32c8);
+        color: #ffffff;
+        margin-bottom: 10px;
+      }
+      .hero[data-paused="true"] {
+        background: linear-gradient(155deg, #4b4d5c, #2f313e);
+      }
+      .hero-meta {
+        min-width: 0;
+        flex: 1;
+      }
+      .hero-status {
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+      .hero-host {
+        margin-top: 3px;
+        font-size: 11.5px;
+        color: rgba(255, 255, 255, 0.84);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hero-sub {
+        margin-top: 6px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .power-btn {
+        width: 48px;
+        height: 48px;
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        background: #ffffff;
+        color: #4a32c8;
+        cursor: pointer;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+      }
+      .hero[data-paused="true"] .power-btn {
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+      }
+      .power-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      /* Stats strip */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .stat-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 9px 10px;
+        min-width: 0;
+      }
+      .stat-label {
+        font-size: 10px;
+        font-weight: 500;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stat-val {
+        margin-top: 2px;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Buttons */
+      .actions-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn-primary {
+        background: var(--brand);
+        color: #ffffff;
+      }
+      .btn-secondary {
+        background: var(--surface);
+        border-color: var(--border);
+        color: var(--text);
+      }
+      .btn-soft {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+      .btn-sm {
+        min-height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+        border-radius: 8px;
+      }
+      .btn-warn {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .pause-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+      }
+      .reload-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-size: 11px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .reload-banner button {
+        width: auto;
+        min-height: 26px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+
+      /* Feature toggles */
+      .feat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .feat-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: var(--surface-2);
+      }
+      .feat-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1;
+      }
+      .feat-ico {
+        width: 28px;
+        height: 28px;
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .feat-name {
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+      .feat-desc {
+        font-size: 10.5px;
+        color: var(--muted);
+        line-height: 1.25;
+        margin-top: 1px;
+      }
+      .switch {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        flex: 0 0 auto;
+      }
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+        position: absolute;
+      }
+      .slider {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: #c8c8d4;
+        cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+      @media (prefers-color-scheme: dark) {
+        .slider {
+          background: #3d415c;
+        }
+      }
+      .slider::before {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        left: 3px;
+        top: 3px;
+        border-radius: 50%;
+        background: #ffffff;
+        transition: transform 150ms ease;
+      }
+      .switch input:checked + .slider {
+        background: var(--brand);
+      }
+      .switch input:checked + .slider::before {
+        transform: translateX(16px);
+      }
+
+      /* Lists */
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .section-title {
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .section-meta {
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .scroll-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 152px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .scroll-list.tall {
+        max-height: 290px;
+      }
+      .rule-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 5px 8px;
+        min-height: 30px;
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+      .rule-code {
+        font: 400 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: var(--text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+        flex: 1;
+      }
+      .icon-del {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        flex: 0 0 auto;
+      }
+      .empty {
+        margin: 0;
+        font-size: 11.5px;
+        color: var(--muted);
+        text-align: center;
+        padding: 12px 6px;
+        border-radius: 10px;
+        background: var(--surface-2);
+      }
+      .text-btn {
+        border: 0;
+        background: transparent;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--danger);
+        cursor: pointer;
+      }
+      .wl-form {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .wl-input {
+        flex: 1;
+        min-width: 0;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+      }
+      .wl-form .btn {
+        width: auto;
+        min-height: 32px;
+        padding: 0 12px;
+      }
+      .badge-cat {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        flex: 0 0 auto;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .badge-cat[data-cat="popup"] {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .badge-cat[data-cat="network"] {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .badge-cat[data-cat="zapper"],
+      .badge-cat[data-cat="youtube"] {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .badge-cat[data-cat="tracker"] {
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .log-time {
+        font-size: 10px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        flex: 0 0 auto;
+      }
+      .note {
+        margin: 0;
+        font-size: 11px;
+        color: var(--muted);
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      @media (hover: hover) {
+        .btn-primary:not(:disabled):hover {
+          background: var(--brand-dark);
+        }
+        .btn-secondary:not(:disabled):hover,
+        .btn-soft:not(:disabled):hover {
+          filter: brightness(0.96);
+        }
+        .icon-del:hover {
+          background: var(--danger-soft);
+          color: var(--danger);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="OmniBlock" class="logo" />
+        <div style="min-width:0">
+          <div class="title">OmniBlock</div>
+          <div class="subtitle">Pelindung browser v1.0.0</div>
+        </div>
+      </div>
+      <span class="conn-pill" title="Status koneksi aplikasi desktop">
+        <span id="conn-dot" class="dot" data-state="offline" aria-hidden="true"></span>
+        <span id="host-status">Mandiri</span>
+      </span>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Menu ekstensi">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview" type="button">Ringkasan</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="features" type="button">Fitur</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="rules" type="button">Aturan</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="log" type="button">Log</button>
+    </nav>
+
+    <div id="reload-banner" class="reload-banner" hidden>
+      <span>Muat ulang tab agar perubahan berlaku penuh</span>
+      <button id="reload-btn" class="btn btn-primary" type="button">Muat ulang</button>
+    </div>
+
+    <!-- TAB 1: RINGKASAN -->
+    <section id="panel-overview" role="tabpanel">
+      <div id="hero-card" class="hero" data-paused="false">
+        <div class="hero-meta">
+          <div id="status-text" class="hero-status">Aktif di situs ini</div>
+          <div id="site-host" class="hero-host">Halaman browser</div>
+          <div id="pause-countdown" class="hero-sub" hidden></div>
+        </div>
+        <button id="power-btn" class="power-btn" type="button" aria-label="Aktifkan atau jeda di situs ini" title="Aktifkan / jeda di situs ini">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 2v10" />
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Tab ini</div>
+          <div id="tab-blocked" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Hari ini</div>
+          <div id="today-blocked" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Aturan DNR</div>
+          <div id="rules-count" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <div class="actions-grid">
+        <button id="pick-btn" class="btn btn-primary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+          <span>Blokir elemen</span>
+        </button>
+        <button id="zap-btn" class="btn btn-secondary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+          <span>Zapper cepat</span>
+        </button>
+      </div>
+
+      <div class="card" style="padding:10px">
+        <div class="section-head" style="margin-bottom:6px">
+          <span class="section-title">Jeda global sementara</span>
+          <span id="global-state-label" class="section-meta">Aktif</span>
+        </div>
+        <div id="pause-controls" class="pause-row">
+          <button class="btn btn-soft btn-sm" data-pause="15" type="button">Jeda 15m</button>
+          <button class="btn btn-soft btn-sm" data-pause="60" type="button">Jeda 1 jam</button>
+          <button id="sync-btn" class="btn btn-secondary btn-sm" type="button">Sinkronkan</button>
+        </div>
+        <button id="resume-global-btn" class="btn btn-warn btn-sm" type="button" hidden>Lanjutkan perlindungan sekarang</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: FITUR -->
+    <section id="panel-features" role="tabpanel" hidden>
+      <div class="card" style="padding:10px">
+        <div class="feat-list">
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Pemblokir popup &amp; redirect</div><div class="feat-desc">Cegah tab iklan popunder &amp; jebakan klik</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="blockPopups" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Bypass anti-adblock</div><div class="feat-desc">Sembunyikan dinding deteksi pemblokir iklan</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="antiAdblockBypass" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="13" cy="15" r="1"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Sembunyikan banner cookie</div><div class="feat-desc">Tutup otomatis popup persetujuan GDPR/CMP</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="blockCookieBanners" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Pembersih URL pelacak</div><div class="feat-desc">Hapus utm_, fbclid, gclid, si saat membuka tautan</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="stripTrackingParams" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Blokir iklan YouTube</div><div class="feat-desc">Lewati iklan video, banner &amp; panel belanja</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="ytAdblock" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 9l4 3-4 3V9z"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Sembunyikan YouTube Shorts</div><div class="feat-desc">Hilangkan rak &amp; menu Shorts di beranda</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="ytHideShorts" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="13" y="11" width="6" height="5" rx="1"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Sembunyikan kartu akhir YT</div><div class="feat-desc">Bersihkan overlay rekomendasi akhir video</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="ytHideEndCards" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 12h4"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Badge angka pada ikon</div><div class="feat-desc">Tampilkan jumlah blokir tab di toolbar</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="showBadge" /><span class="slider"></span></span>
+          </label>
+          <label class="feat-item">
+            <div class="feat-left">
+              <span class="feat-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l7 16 2.5-6.5L20 11 4 4z"/></svg></span>
+              <div style="min-width:0"><div class="feat-name">Aktifkan klik kanan &amp; salin</div><div class="feat-desc">Buka blokir klik kanan, seleksi teks &amp; copy</div></div>
+            </div>
+            <span class="switch"><input type="checkbox" data-feat="enableRightClick" /><span class="slider"></span></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ATURAN -->
+    <section id="panel-rules" role="tabpanel" hidden>
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">Elemen diblokir (situs ini)</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span id="site-count" class="section-meta">0</span>
+            <button id="clear-btn" class="text-btn" type="button" hidden>Hapus semua</button>
+          </div>
+        </div>
+        <p id="rules-empty" class="empty">Belum ada elemen yang diblokir manual</p>
+        <ul id="rules-list" class="scroll-list"></ul>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">Situs dikecualikan (Whitelist)</span>
+          <span id="wl-count" class="section-meta">0</span>
+        </div>
+        <form id="wl-form" class="wl-form">
+          <input id="wl-input" class="wl-input" type="text" placeholder="contoh.com" autocomplete="off" />
+          <button class="btn btn-primary" type="submit">Tambah</button>
+        </form>
+        <p id="wl-empty" class="empty">Belum ada domain dikecualikan</p>
+        <ul id="wl-list" class="scroll-list"></ul>
+      </div>
+
+      <div class="actions-grid" style="margin-bottom:4px">
+        <button id="export-btn" class="btn btn-secondary btn-sm" type="button">Ekspor JSON</button>
+        <button id="import-btn" class="btn btn-secondary btn-sm" type="button">Impor JSON</button>
+      </div>
+      <input id="import-file" type="file" accept="application/json,.json" hidden />
+    </section>
+
+    <!-- TAB 4: LOG -->
+    <section id="panel-log" role="tabpanel" hidden>
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">Aktivitas blokir tab ini</span>
+          <button id="clear-log-btn" class="text-btn" type="button" hidden>Bersihkan</button>
+        </div>
+        <p id="log-empty" class="empty">Belum ada blokir tercatat di tab ini</p>
+        <ul id="log-list" class="scroll-list tall"></ul>
+      </div>
+    </section>
+
+    <p id="feedback-note" class="note">Akun Google, YouTube &amp; SSO otomatis dilindungi dari intervensi</p>
+    <script src="popup.js"></script>
+  </body>
+</html>

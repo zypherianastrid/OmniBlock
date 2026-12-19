@@ -1,0 +1,222 @@
+<div align="center">
+  <img src="omniblock.svg" alt="Logo OmniBlock" width="84" height="84" />
+  <h1>OmniBlock</h1>
+  <p><strong>Pemblokir Iklan, Pelacak & Malware Seluruh Sistem untuk Windows 10/11 — dengan Ekstensi Pendamping Browser MV3</strong></p>
+
+  <p>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-5B3FD9?style=flat-square" alt="Rilis v1.0.0" /></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?style=flat-square" alt="Windows 10/11 x64" />
+    <img src="https://img.shields.io/badge/telemetri-nol%20%2F%20offline--first-0B7A5C?style=flat-square" alt="Offline-first Tanpa Telemetri" />
+    <img src="https://img.shields.io/badge/stack-Tauri%202%20%2B%20Rust%20%2B%20React%2019-2A1B8F?style=flat-square" alt="Tauri 2 + Rust + React 19" />
+    <img src="https://img.shields.io/badge/ekstensi-Manifest%20V3-EA4335?style=flat-square" alt="Manifest V3" />
+  </p>
+
+  <p>
+    <a href="README.md">English</a> · <strong>Bahasa Indonesia</strong>
+  </p>
+</div>
+
+---
+
+## Ringkasan
+
+**OmniBlock v1.0.0** adalah aplikasi desktop pemblokir iklan, pelacak, dan domain berbahaya yang **100% gratis dan offline-first** untuk **Windows 10/11 (x64)**, lengkap dengan **ekstensi pendamping browser Manifest V3** (Google Chrome, Edge, Brave, dan Firefox). Aplikasi ini menggabungkan engine filter Rust berkecepatan tinggi (`adblock`), DNS sinkhole lokal, proxy filter HTTP/HTTPS opsional dengan Root CA unik terenkripsi DPAPI, atribusi per aplikasi, manajemen multi-profil, serta sinkronisasi Native Messaging secara real-time — **tanpa akun, tanpa langganan, dan tanpa telemetri**.
+
+---
+
+## Unduh
+
+- **Rilis Terbaru:** [`OmniBlock_1.0.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.0.0) (Windows 10/11 64-bit, Installer NSIS)
+- **Checksum:** Tersedia sebagai `OmniBlock_1.0.0_x64-setup.exe.sha256` di halaman Releases.
+- **Ekstensi Browser:** Otomatis terbundel di `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (dan `firefox`). Muat melalui Mode Pengembang (*Load unpacked*) di `chrome://extensions`.
+
+---
+
+## Tangkapan Layar (Screenshots)
+
+### Dashboard
+Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, grafik mingguan, cakupan Mode Sistem, top domain diblokir, rasio blokir, dan timer sesi real-time.
+
+![Dashboard OmniBlock](docs/screenshots/dashboard.png)
+
+### Protection & Aplikasi
+| Modul & Level Perlindungan | Aplikasi Terlindungi & Deteksi Otomatis |
+| :---: | :---: |
+| ![Protection](docs/screenshots/protection.png) | ![Aplikasi](docs/screenshots/apps.png) |
+
+### Browser Pendamping & Filter Lists
+| Ekstensi Browser & Sinkronisasi | Filter Lists & Editor Aturan Kustom |
+| :---: | :---: |
+| ![Browser](docs/screenshots/browser.png) | ![Filter Lists](docs/screenshots/filter-lists.png) |
+
+### Statistik & Bantuan
+| Statistik Tahunan & Distribusi Trafik | Pusat Bantuan & FAQ |
+| :---: | :---: |
+| ![Statistik](docs/screenshots/stats.png) | ![Bantuan](docs/screenshots/help.png) |
+
+### Pengaturan (Mode Terang & Gelap)
+| Pengaturan — Mode Terang (`Versi 1.0.0`) | Pengaturan — Mode Gelap (`Versi 1.0.0`) |
+| :---: | :---: |
+| ![Pengaturan Terang](docs/screenshots/settings-light.png) | ![Pengaturan Gelap](docs/screenshots/settings-dark.png) |
+
+### Multi-Profil & Pemilih Avatar Kustom
+| Profil Pengguna | 500 Avatar Bergaya Google / Embed URL / Gambar Lokal |
+| :---: | :---: |
+| ![Profil Pengguna](docs/screenshots/profiles.png) | ![Pemilih Avatar](docs/screenshots/avatar-picker.png) |
+
+---
+
+## Fitur Lengkap & Kelebihan
+
+### Aplikasi Desktop (Windows 10/11 x64)
+- **Pemblokiran Berlapis Seluruh Sistem:** DNS sinkhole lokal (`127.0.0.1`), proxy filter HTTP/HTTPS (engine Rust `adblock` + injeksi kosmetik), Mode Sistem WinDivert opsional, dan atribusi per proses (`GetExtendedTcpTable`).
+- **4 Modul Perlindungan Independen:** Blokir iklan, Anti-pelacak, Domain berbahaya (malware/phishing), dan Anti-fingerprint — masing-masing dengan daftar pengecualian situs sendiri.
+- **3 Level Perlindungan:** `Standar`, `Seimbang` (rekomendasi), dan `Ketat`.
+- **Kontrol Jeda Cepat:** Jeda `15 menit`, `1 jam`, atau `Sampai restart` dengan hitung mundur & lanjut otomatis.
+- **Manajemen Aplikasi:** Deteksi otomatis aplikasi desktop & browser terpasang, tambah `.exe` manual, toggle per aplikasi, dan panel **Perlu Perhatian** untuk izin tambahan.
+- **9 Daftar Filter Resmi uBlock Origin Bawaan:** Unbreak, Quick fixes, Ads, Badware risks, Privacy, EasyList, EasyPrivacy, Peter Lowe’s list, dan Online Malicious URL Blocklist (URLHaus) — plus impor daftar dari URL atau berkas `.txt` lokal.
+- **Editor Aturan Kustom & Penguji URL:** Editor CodeMirror dengan validasi sintaks langsung dan penguji URL terhadap engine aktif.
+- **Statistik & Ekspor Laporan:** Tren bulanan, donut rasio trafik, aplikasi teratas, top domain diblokir, dan ekspor CSV/JSON.
+- **Manajemen Multi-Profil:** Buat, ubah, aktifkan, dan hapus profil lokal (`Pribadi`, `Kerja`, `Anak`, atau kustom), plus ganti profil instan langsung dari avatar bulat di top bar.
+- **500 Custom Avatar Bergaya Google + Embed URL + Gambar Lokal:**
+  - **500 avatar unik bergaya Google Material** (SVG data URI lokal, 100% offline-safe) dalam 5 kategori: `Karakter`, `Hewan`, `Alam`, `Angkasa`, dan `Geometri`.
+  - **Embed URL:** Tempel URL gambar langsung (`https://` / Google Images) dengan pratinjau live.
+  - **Gambar Lokal:** Unggah PNG, JPG, WebP, GIF, atau SVG — otomatis dipotong & dikompres `256×256` di lokal.
+- **Command Palette (`Ctrl+K`):** Cari halaman, aplikasi terpasang, top domain, filter list, pengaturan, dan topik bantuan secara instan.
+- **Dwibahasa & Multi-Tema:** Bahasa Indonesia & English, serta mode `Terang`, `Gelap`, dan `Sistem`.
+- **Keamanan & Pemulihan Crash:** Root CA lokal unik (`rcgen`) dengan kunci privat terenkripsi DPAPI Windows, bypass bawaan untuk situs bank/pemerintah/kesehatan, *safety snapshot* + `active.lock` untuk pemulihan otomatis saat crash, dan pembersihan menyeluruh saat uninstall.
+
+### Ekstensi Pendamping Browser (Manifest V3)
+- **Sinkronisasi Native Messaging (< 1 MiB):** Menyinkronkan aturan DNR prioritas, allowlist autentikasi, pengecualian pengguna, selektor kosmetik, dan status jeda secara aman di bawah batas keras 1 MiB Chrome.
+- **Proteksi DNR Statis + Dinamis:** Menyertakan ruleset baseline statis (`108` aturan) sehingga tetap memblokir di mode mandiri meski aplikasi desktop tidak aktif.
+- **Absolute Enable Right Click & Copy Bawaan:** Otomatis aktif bersama adblock — membuka blokir `user-select: none`, menghapus handler inline `oncontextmenu`/`oncopy`/`onselectstart`/`ondragstart`, serta menjaga fungsi input/editor teks/Google Docs/Figma/Notion/halaman login tetap aman.
+- **Pemblokir Iklan YouTube & Meta:** Skrip khusus `MAIN` world (`yt_adblock.js`, `meta_adblock.js`) plus toggle sembunyikan Shorts & kartu akhir.
+- **Perisai Popup, Redirect & Anti-Adblock:** Mencegah popunder, jebakan klik, dan dinding deteksi pemblokir iklan.
+- **Sembunyikan Banner Cookie & Pembersih URL:** Menutup banner GDPR/CMP populer dan menghapus parameter pelacak (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`, dll.).
+- **Element Picker & Zapper Cepat:** Blokir elemen permanen atau hapus sementara langsung dari halaman web atau klik kanan.
+- **Whitelist Per Situs, Jeda Global, Log Tab & Cadangan JSON:** Ekspor/impor seluruh pengaturan ekstensi dalam format JSON.
+
+---
+
+## Perbandingan dengan Kompetitor
+
+| Fitur | **OmniBlock v1.0.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Pemblokiran aplikasi Windows seluruh sistem** | ✅ Ya | ❌ Hanya browser | ✅ Ya | ❌ Hanya browser | ❌ Hanya browser | ⚠️ Hanya DNS |
+| **Ekstensi Pendamping MV3** | ✅ Termasuk | ✅ MV2/Lite | ✅ Opsional | ✅ Bawaan | ✅ Ya | ❌ Tidak |
+| **Sinkronisasi Desktop ↔ Ekstensi** | ✅ Native Messaging | ❌ N/A | ⚠️ Parsial | ❌ N/A | ❌ N/A | ❌ Tidak |
+| **100% Gratis / Tanpa Langganan** | ✅ Ya | ✅ Gratis | ❌ Berbayar | ✅ Gratis | ⚠️ Freemium | ✅ Gratis |
+| **Offline-first / Tanpa Telemetri** | ✅ Ya | ✅ Ya | ⚠️ Opsional | ⚠️ Opt-in stats | ⚠️ Acceptable Ads | ✅ Self-hosted |
+| **Enable Right Click & Copy Bawaan** | ✅ Otomatis aktif | ❌ Tidak | ❌ Tidak | ❌ Tidak | ❌ Tidak | ❌ Tidak |
+| **Multi-Profil + 500 Avatar Kustom** | ✅ Ya (URL & lokal) | ❌ Tidak | ❌ Tidak | ⚠️ Hanya browser | ❌ Tidak | ❌ Tidak |
+| **Editor Aturan Kustom & Penguji URL** | ✅ Bawaan | ✅ Logger | ✅ Filtering log | ❌ Dasar | ⚠️ Dasar | ⚠️ CLI / Web |
+| **Statistik & Atribusi Per Aplikasi** | ✅ Ya | ❌ Tidak | ✅ Ya | ❌ Tidak | ❌ Tidak | ⚠️ Per-IP |
+| **Tanpa Perangkat / Setup Router** | ✅ Installer `.exe` | ✅ Ekstensi | ✅ Installer | ✅ Browser | ✅ Ekstensi | ❌ Butuh Linux/RPi |
+| **Antarmuka Dwibahasa (EN / ID)** | ✅ Bawaan | ✅ Komunitas | ✅ Ya | ✅ Ya | ✅ Ya | ⚠️ Terbatas |
+
+---
+
+## Stack Teknologi & Library
+
+### Backend Desktop (Rust / Tauri 2)
+| Library | Versi | Kegunaan |
+| :--- | :--- | :--- |
+| `tauri` | `2` | Runtime desktop, host WebView2, tray icon, jembatan IPC |
+| `tauri-plugin-autostart` | `2` | Menjalankan OmniBlock otomatis saat Windows menyala |
+| `tauri-plugin-dialog` | `2` | Dialog native Open/Save file & konfirmasi Windows |
+| `tauri-plugin-fs` | `2` | Akses berkas lokal terbatas |
+| `tauri-plugin-notification` | `2` | Notifikasi desktop |
+| `tauri-plugin-opener` | `2` | Membuka URL & folder lokal secara aman |
+| `tauri-plugin-os` | `2` | Deteksi OS & arsitektur |
+| `tauri-plugin-process` | `2` | Kontrol restart & keluar aplikasi |
+| `tauri-plugin-single-instance` | `2` | Fokus jendela tunggal |
+| `tauri-plugin-updater` | `2` | Integrasi pemeriksaan pembaruan |
+| `tauri-plugin-window-state` | `2` | Menyimpan ukuran & posisi jendela |
+| `adblock` | `0.13` | Engine filter `adblock-rust` & resource kosmetik |
+| `tokio` | `1` | Runtime asinkron |
+| `hyper` / `hyper-util` / `http-body-util` / `bytes` | `1` / `0.1` | Proxy filter HTTP/HTTPS lokal |
+| `rustls` / `tokio-rustls` | `0.23` / `0.26` | Penanganan TLS (`ring`) |
+| `rcgen` | `0.13` | Pembuatan sertifikat Root CA unik per instalasi |
+| `hickory-proto` / `hickory-resolver` | `0.24` | DNS sinkhole lokal & DNS-over-HTTPS |
+| `reqwest` | `0.12` | Pengunduhan filter list (`rustls-tls`, `native-tls`, `gzip`, `http2`) |
+| `rusqlite` / `refinery` | `0.32` / `0.8.16` | SQLite terbundel (WAL) & migrasi skema otomatis |
+| `specta` / `tauri-specta` / `specta-typescript` | `2.0-rc` / `0.0.9` | Kontrak tipe Rust ↔ TypeScript |
+| `serde` / `serde_json` | `1` | Serialisasi JSON & Native Messaging |
+| `parking_lot` / `dashmap` | `0.12` / `6` | Struktur data konkuren cepat |
+| `windows` / `winreg` / `windows-service` / `sysinfo` | `0.58` / `0.52` / `0.7` / `0.33` | Win32 API, Registry, DPAPI, Windows Service, atribusi proses |
+| `tracing` / `tracing-subscriber` / `tracing-appender` | `0.1` / `0.3` / `0.2` | Logging terstruktur lokal |
+| `thiserror` / `chrono` / `url` / `base64` / `png` / `flate2` / `zip` | terbaru | Error handling, waktu, URL, utilitas ikon & arsip |
+
+### Frontend (React 19 / TypeScript / Tailwind CSS 4)
+| Library | Versi | Kegunaan |
+| :--- | :--- | :--- |
+| `react` / `react-dom` | `19.1` | Rendering antarmuka |
+| `typescript` | `~5.8` | Pengetikan statis ketat |
+| `vite` | `6.4` | Build tool & server dev |
+| `tailwindcss` / `@tailwindcss/vite` | `4.1` | Styling & design token |
+| `react-router` | `7.6` | Routing 9 halaman aplikasi |
+| `zustand` / `immer` | `5.0` / `10.1` | State management |
+| `i18next` / `react-i18next` | `25` / `15.5` | Lokalisasi English & Bahasa Indonesia |
+| `@radix-ui/*` | `1.1`–`2.2` | Komponen aksesibel (dialog, dropdown, popover, select, switch, tab, tooltip, accordion) |
+| `cmdk` | `1.1` | Command Palette (`Ctrl+K`) |
+| `@uiw/react-codemirror` / `@codemirror/*` | `4.25` / `6.x` | Editor aturan filter kustom |
+| `lucide-react` | `0.511` | Ikon garis konsisten |
+| `motion` / `@formkit/auto-animate` | `12.12` / `0.8` | Transisi antarmuka halus |
+| `sonner` | `2.0` | Notifikasi toast |
+| `react-hook-form` / `zod` / `@hookform/resolvers` | `7.56` / `3.25` / `5.0` | Validasi & pengelolaan form |
+| `date-fns` | `4.1` | Pemformatan tanggal |
+| `class-variance-authority` / `clsx` / `tailwind-merge` | terbaru | Utilitas varian komponen |
+| `@fontsource-variable/plus-jakarta-sans` | `5.2` | Font variabel lokal |
+
+### Ekstensi Browser (Manifest V3)
+- `declarativeNetRequest` & `declarativeNetRequestFeedback`
+- `storage` (`local` & `session`)
+- `nativeMessaging` (`app.omniblock.native`)
+- `tabs`, `contextMenus`, `alarms`
+- Content script `MAIN` world: `popup_shield.js`, `popup_blocker.js`, `adblock_bypass.js`, `enable_right_click.js`, `yt_adblock.js`, `meta_adblock.js`
+- Content script terisolasi: `content.js`, `element_picker.js`
+- Ruleset baseline statis: `rules/baseline.json` (`108` aturan) + Web Accessible Resources (`war/*`)
+
+### Pengujian & Perkakas
+- `vitest` / `@testing-library/react` / `@testing-library/jest-dom`
+- `eslint` / `prettier` / `tsx` / `pnpm`
+- `cargo fmt` / `cargo clippy` / `cargo test`
+- NSIS (packaging installer Windows x64)
+
+---
+
+## Prasyarat & Build dari Source
+
+### Prasyarat (Windows x64)
+- Windows 10 (1809+) atau Windows 11 (`x86_64`)
+- Visual Studio Build Tools 2022 (MSVC + Windows SDK)
+- Rust (`rustup`, target `x86_64-pc-windows-msvc`)
+- Node.js LTS & `pnpm`
+- NSIS & WebView2 Runtime
+
+### Perintah
+
+```powershell
+pnpm install
+pnpm dev            # Frontend Vite
+pnpm tauri dev      # Aplikasi desktop Tauri
+pnpm typecheck      # TypeScript strict check
+pnpm lint           # ESLint
+pnpm test           # Vitest unit tests
+
+cd src-tauri
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo test
+
+cd ..
+pnpm tauri build    # Build binary & installer NSIS x64
+# Atau gunakan build.bat untuk menjalankan pemeriksaan + salin ke release\
+.\build.bat
+```
+
+---
+
+## Lisensi & Rilis
+
+Dibangun untuk perlindungan desktop Windows yang cepat, gratis, privat, dan offline-first. Unduh installer resmi serta hash SHA-256 pada halaman [Releases](https://github.com/zypherianastrid/OmniBlock/releases).

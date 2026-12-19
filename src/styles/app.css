@@ -1,0 +1,78 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", Inter, sans-serif;
+
+  --color-brand-500: #5B3FD9;
+  --color-brand-600: #4A32C8;
+  --color-brand-400: #7B61F0;
+  --color-brand-50: #F1EEFF;
+  --color-brand-100: #D9D2FA;
+  --color-ink: #14121F;
+  --color-muted: #6B6B78;
+  --color-surface: #FFFFFF;
+  --color-panel: #F4F4F6;
+  --color-line: #D4D4DC;
+  --color-line-soft: #E4E1F2;
+  --color-track: #F1F0F6;
+  --color-success: #0B7A5C;
+  --color-danger: #B4472F;
+  --color-logo: #1B0F66;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    font-family: var(--font-sans);
+    line-height: normal;
+    background-color: #FFFFFF;
+    color: #14121F;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .dark body,
+  .dark #root {
+    background-color: #0E1018;
+    color: #F2F2F8;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+.ob-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(91, 63, 217, 0.28) transparent;
+}
+.ob-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ob-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ob-scroll::-webkit-scrollbar-thumb {
+  background: rgba(91, 63, 217, 0.28);
+  border-radius: 9999px;
+}
+.ob-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(91, 63, 217, 0.5);
+}
+.dark .ob-scroll {
+  scrollbar-color: rgba(168, 150, 255, 0.3) transparent;
+}
+.dark .ob-scroll::-webkit-scrollbar-thumb {
+  background: rgba(168, 150, 255, 0.3);
+}
+.dark .ob-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 150, 255, 0.55);
+}

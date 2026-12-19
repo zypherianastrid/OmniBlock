@@ -1,0 +1,87 @@
+{
+  "manifest_version": 3,
+  "name": "OmniBlock",
+  "version": "1.0.0",
+  "description": "Ekstensi pendamping OmniBlock untuk Firefox — pemblokir iklan, pelacak, popup, banner cookie, pembersih URL, dan pemblokir elemen.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "OmniBlock",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "omniblock@omniblock.app",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "nativeMessaging",
+    "tabs",
+    "contextMenus",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://accounts.google.com/*",
+        "*://accounts.youtube.com/*",
+        "*://myaccount.google.com/*",
+        "*://ogs.google.com/*",
+        "*://consent.google.com/*",
+        "*://consent.youtube.com/*",
+        "*://passwords.google.com/*",
+        "*://login.live.com/*",
+        "*://*.microsoftonline.com/*",
+        "*://appleid.apple.com/*",
+        "*://idmsa.apple.com/*",
+        "*://accounts.firefox.com/*",
+        "*://challenges.cloudflare.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://accounts.google.com/*",
+        "*://accounts.youtube.com/*",
+        "*://myaccount.google.com/*",
+        "*://ogs.google.com/*",
+        "*://consent.google.com/*",
+        "*://consent.youtube.com/*",
+        "*://passwords.google.com/*",
+        "*://login.live.com/*",
+        "*://*.microsoftonline.com/*",
+        "*://appleid.apple.com/*",
+        "*://idmsa.apple.com/*",
+        "*://accounts.firefox.com/*",
+        "*://challenges.cloudflare.com/*"
+      ],
+      "js": ["element_picker.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["popup_shield.js", "popup_blocker.js", "adblock_bypass.js", "yt_adblock.js", "meta_adblock.js", "war/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

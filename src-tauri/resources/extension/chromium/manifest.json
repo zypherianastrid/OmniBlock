@@ -1,0 +1,161 @@
+{
+  "manifest_version": 3,
+  "name": "OmniBlock",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmjAza+u3Ai0VYKJ0sWJfr/Wz+qs1XffbiIOm485DLC5+cIVHkqEq31223grcUVfoE3OiM8jJ9ecAkPew4bSfmn1T7hBJZcYfCqPg0SXwt3RIrKshs4VfTgH3tQdBg6L0aQ0TL6A1Rppz2Gf7OxiQF3pyhLqZiUnTRC4nEyOk0WACvua7weinrNMOMqHlXmvS+MycqtfIpgIw1RJ+GQ2XgAjbyX9RdQ44XC8ewc+mxGbEzcK53UghmseHJ8IP6pjrlSJpZuo9A4ptndWryA3sMquPTcY0z1Tk9GdktxeQjvOkbv8PUsTocB12sYFzrfyo4VVkoQTM8z+8fSO0ikfIbwIDAQAB",
+  "description": "Ekstensi pendamping OmniBlock untuk pemblokiran iklan, pelacak, popup, banner cookie, pembersih URL, dan elemen kosmetik di browser.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "OmniBlock",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "permissions": [
+    "declarativeNetRequest",
+    "declarativeNetRequestFeedback",
+    "storage",
+    "nativeMessaging",
+    "tabs",
+    "contextMenus",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "omniblock_baseline",
+        "enabled": true,
+        "path": "rules/baseline.json"
+      }
+    ]
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://accounts.google.com/*",
+        "*://accounts.youtube.com/*",
+        "*://myaccount.google.com/*",
+        "*://ogs.google.com/*",
+        "*://consent.google.com/*",
+        "*://consent.youtube.com/*",
+        "*://passwords.google.com/*",
+        "*://*.google.com/*",
+        "*://*.google.co.id/*",
+        "*://*.youtube.com/*",
+        "*://*.googleapis.com/*",
+        "*://*.gstatic.com/*",
+        "*://*.googleusercontent.com/*",
+        "*://login.live.com/*",
+        "*://*.microsoftonline.com/*",
+        "*://*.microsoft.com/*",
+        "*://*.live.com/*",
+        "*://appleid.apple.com/*",
+        "*://idmsa.apple.com/*",
+        "*://*.icloud.com/*",
+        "*://accounts.firefox.com/*",
+        "*://github.com/*",
+        "*://*.github.com/*",
+        "*://*.openai.com/*",
+        "*://*.chatgpt.com/*",
+        "*://*.claude.ai/*",
+        "*://*.anthropic.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://challenges.cloudflare.com/*"
+      ],
+      "js": ["popup_shield.js", "popup_blocker.js", "adblock_bypass.js", "enable_right_click.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://facebook.com/*",
+        "*://*.facebook.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*"
+      ],
+      "exclude_matches": [
+        "*://business.facebook.com/*",
+        "*://adsmanager.facebook.com/*",
+        "*://developers.facebook.com/*",
+        "*://l.facebook.com/*",
+        "*://l.instagram.com/*"
+      ],
+      "js": ["meta_adblock.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://youtube.com/*",
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://music.youtube.com/*"
+      ],
+      "js": ["yt_adblock.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://accounts.google.com/*",
+        "*://accounts.youtube.com/*",
+        "*://myaccount.google.com/*",
+        "*://ogs.google.com/*",
+        "*://consent.google.com/*",
+        "*://consent.youtube.com/*",
+        "*://passwords.google.com/*",
+        "*://login.live.com/*",
+        "*://*.microsoftonline.com/*",
+        "*://appleid.apple.com/*",
+        "*://idmsa.apple.com/*",
+        "*://accounts.firefox.com/*",
+        "*://challenges.cloudflare.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://accounts.google.com/*",
+        "*://accounts.youtube.com/*",
+        "*://myaccount.google.com/*",
+        "*://ogs.google.com/*",
+        "*://consent.google.com/*",
+        "*://consent.youtube.com/*",
+        "*://passwords.google.com/*",
+        "*://login.live.com/*",
+        "*://*.microsoftonline.com/*",
+        "*://appleid.apple.com/*",
+        "*://idmsa.apple.com/*",
+        "*://accounts.firefox.com/*",
+        "*://challenges.cloudflare.com/*"
+      ],
+      "js": ["element_picker.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["war/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

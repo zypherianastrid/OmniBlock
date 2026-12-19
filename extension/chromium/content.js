@@ -1,0 +1,981 @@
+(function initOmniBlockCosmetic() {
+  const _initHost = (window.location.hostname || '').toLowerCase();
+  const AUTH_HOST_RE =
+    /^(?:accounts\.google\.com|accounts\.youtube\.com|myaccount\.google\.com|ogs\.google\.com|consent\.google\.com|consent\.youtube\.com|passwords\.google\.com|login\.live\.com|login\.microsoftonline\.com|appleid\.apple\.com|idmsa\.apple\.com|accounts\.firefox\.com|challenges\.cloudflare\.com)$/i;
+  if (AUTH_HOST_RE.test(_initHost) || _initHost.endsWith('.microsoftonline.com')) return;
+
+  const TRUSTED_PLATFORM_RE =
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com)$/i;
+  const isTrustedPlatform = TRUSTED_PLATFORM_RE.test(_initHost);
+
+  const COOKIE_BANNER_CSS = [
+    '#onetrust-consent-sdk',
+    '#onetrust-banner-sdk',
+    '#onetrust-pc-sdk',
+    '.onetrust-pc-dark-filter',
+    '#CybotCookiebotDialog',
+    '#CybotCookiebotDialogBodyUnderlay',
+    '.qc-cmp2-container',
+    '.fc-consent-root',
+    '#didomi-host',
+    '.didomi-popup-backdrop',
+    '#truste-consent-track',
+    '.truste_overlay',
+    '.truste_box_overlay',
+    '#cookie-law-info-bar',
+    '.cli-modal-backdrop',
+    '.cc-window',
+    '.cc-banner',
+    '#cookie-notice',
+    '#cookieNotice',
+    '.cookie-consent-banner',
+    '.cookie-banner',
+    '#usercentrics-root',
+    '.cmplz-cookiebanner-container',
+    '#klaro',
+    '#sp_message_container_',
+    '[id^="sp_message_container_"]',
+    '.osano-cm-window',
+  ];
+
+  const YT_SHORTS_CSS = [
+    'ytd-reel-shelf-renderer',
+    'ytd-rich-shelf-renderer[is-shorts]',
+    'ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts])',
+    'ytd-rich-section-renderer:has(ytd-reel-shelf-renderer)',
+    'ytd-guide-entry-renderer a[title="Shorts"]',
+    'ytd-mini-guide-entry-renderer[aria-label="Shorts"]',
+    'yt-tab-shape[tab-title="Shorts"]',
+    'grid-shelf-view-model:has(a[href^="/shorts/"])',
+  ];
+
+  const YT_ENDCARDS_CSS = [
+    '.ytp-ce-element',
+    '.ytp-endscreen-content',
+    '.ytp-cards-teaser',
+    '.ytp-cards-button',
+  ];
+
+  let pendingBlockedEvents = [];
+  let reportTimer = null;
+  function queueBlockedEvent(category, detail) {
+    if (!detail) return;
+    pendingBlockedEvents.push({ category, detail: String(detail).slice(0, 140) });
+    if (pendingBlockedEvents.length >= 20) {
+      flushBlockedEvents();
+      return;
+    }
+    if (!reportTimer) {
+      reportTimer = window.setTimeout(flushBlockedEvents, 400);
+    }
+  }
+  function flushBlockedEvents() {
+    if (reportTimer) {
+      window.clearTimeout(reportTimer);
+      reportTimer = null;
+    }
+    if (pendingBlockedEvents.length === 0) return;
+    const batch = pendingBlockedEvents.splice(0, 40);
+    try {
+      const res = chrome.runtime.sendMessage({ type: 'reportBlocked', events: batch, url: window.location.href });
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+    } catch {
+      // Abaikan jika ekstensi sedang reload
+    }
+  }
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || !ev.data || ev.data.__omniblockEvent !== 'blocked') return;
+    queueBlockedEvent(ev.data.category || 'popup', ev.data.detail || 'blocked');
+  });
+
+  function showMiniToast(text) {
+    if (!text || !document.documentElement) return;
+    const old = document.getElementById('omniblock-mini-toast');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'omniblock-mini-toast';
+    el.setAttribute('data-omniblock-ui', '1');
+    el.textContent = text;
+    Object.assign(el.style, {
+      position: 'fixed',
+      bottom: '20px',
+      right: '20px',
+      zIndex: '2147483647',
+      background: '#14121F',
+      color: '#FFFFFF',
+      padding: '10px 14px',
+      borderRadius: '10px',
+      font: '500 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+      boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
+      border: '1px solid rgba(123,97,240,0.45)',
+    });
+    document.documentElement.appendChild(el);
+    window.setTimeout(() => {
+      if (el.isConnected) el.remove();
+    }, 2200);
+  }
+
+  // Element Zapper (sembunyikan elemen sementara tanpa menyimpan ke storage)
+  let zapperActive = false;
+  let zapperOverlay = null;
+  let zapperBar = null;
+  let zapperHistory = [];
+  let zapperHovered = null;
+
+  function stopZapper() {
+    if (!zapperActive) return;
+    zapperActive = false;
+    zapperHovered = null;
+    document.removeEventListener('pointermove', onZapMove, true);
+    document.removeEventListener('click', onZapClick, true);
+    document.removeEventListener('keydown', onZapKey, true);
+    if (zapperOverlay) zapperOverlay.remove();
+    if (zapperBar) zapperBar.remove();
+    zapperOverlay = null;
+    zapperBar = null;
+  }
+
+  function onZapMove(ev) {
+    const t = ev.target;
+    if (!(t instanceof Element) || t.hasAttribute('data-omniblock-ui') || t.closest('[data-omniblock-ui]')) return;
+    if (t === document.body || t === document.documentElement) return;
+    zapperHovered = t;
+    if (!zapperOverlay) return;
+    const r = t.getBoundingClientRect();
+    Object.assign(zapperOverlay.style, {
+      display: 'block',
+      left: `${r.left}px`,
+      top: `${r.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+  }
+
+  function onZapClick(ev) {
+    const t = ev.target;
+    if (t instanceof Element && (t.hasAttribute('data-omniblock-ui') || t.closest('[data-omniblock-ui]'))) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const target = zapperHovered || (t instanceof Element ? t : null);
+    if (!target || target === document.body || target === document.documentElement) return;
+    zapperHistory.push({ el: target, prev: target.style.getPropertyValue('display') });
+    target.style.setProperty('display', 'none', 'important');
+    queueBlockedEvent('zapper', target.tagName.toLowerCase() + (target.id ? `#${target.id}` : ''));
+    if (zapperOverlay) zapperOverlay.style.display = 'none';
+  }
+
+  function onZapKey(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      stopZapper();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && zapperHistory.length > 0) {
+      ev.preventDefault();
+      const last = zapperHistory.pop();
+      if (last?.el) {
+        if (last.prev) last.el.style.setProperty('display', last.prev);
+        else last.el.style.removeProperty('display');
+      }
+    }
+  }
+
+  function startZapper() {
+    if (zapperActive) {
+      stopZapper();
+      return;
+    }
+    zapperActive = true;
+    zapperOverlay = document.createElement('div');
+    zapperOverlay.setAttribute('data-omniblock-ui', '1');
+    Object.assign(zapperOverlay.style, {
+      position: 'fixed',
+      pointerEvents: 'none',
+      zIndex: '2147483646',
+      border: '2px solid #7B61F0',
+      background: 'rgba(91, 63, 217, 0.16)',
+      borderRadius: '4px',
+      display: 'none',
+      boxSizing: 'border-box',
+    });
+    zapperBar = document.createElement('div');
+    zapperBar.setAttribute('data-omniblock-ui', '1');
+    Object.assign(zapperBar.style, {
+      position: 'fixed',
+      top: '16px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      zIndex: '2147483647',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '10px',
+      padding: '8px 14px',
+      borderRadius: '999px',
+      background: '#14121F',
+      color: '#FFFFFF',
+      font: '500 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+      boxShadow: '0 10px 28px rgba(0,0,0,0.35)',
+      border: '1px solid rgba(123,97,240,0.55)',
+    });
+    const label = document.createElement('span');
+    label.textContent = 'Zapper: klik elemen untuk sembunyikan';
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.textContent = 'Urungkan';
+    Object.assign(undoBtn.style, {
+      background: 'rgba(255,255,255,0.14)',
+      color: '#fff',
+      border: '0',
+      borderRadius: '999px',
+      padding: '5px 10px',
+      cursor: 'pointer',
+      font: 'inherit',
+    });
+    undoBtn.addEventListener('click', () => {
+      const last = zapperHistory.pop();
+      if (last?.el) {
+        if (last.prev) last.el.style.setProperty('display', last.prev);
+        else last.el.style.removeProperty('display');
+      }
+    });
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.textContent = 'Selesai';
+    Object.assign(doneBtn.style, {
+      background: '#5B3FD9',
+      color: '#fff',
+      border: '0',
+      borderRadius: '999px',
+      padding: '5px 10px',
+      cursor: 'pointer',
+      font: 'inherit',
+    });
+    doneBtn.addEventListener('click', stopZapper);
+    zapperBar.append(label, undoBtn, doneBtn);
+    document.documentElement.append(zapperOverlay, zapperBar);
+    document.addEventListener('pointermove', onZapMove, true);
+    document.addEventListener('click', onZapClick, true);
+    document.addEventListener('keydown', onZapKey, true);
+  }
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === 'startElementZapper') {
+      startZapper();
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message?.type === 'showToast') {
+      showMiniToast(message.text);
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message?.type === 'copyText') {
+      const txt = String(message.text || '');
+      if (txt) {
+        navigator.clipboard?.writeText(txt).then(
+          () => showMiniToast('URL bersih disalin ke clipboard'),
+          () => showMiniToast('Gagal menyalin URL'),
+        );
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+    return false;
+  });
+  const GOOGLE_SEARCH_CSS = [
+    '#taw:has([data-text-ad])',
+    '#taw:has(a[href*="/aclk?"])',
+    '#tads',
+    '#tadsb',
+    '#tvcap',
+    '#bottomads',
+    '#rhs [data-text-ad]',
+    '#rhs .commercial-unit-desktop-rhs',
+    '#rhs .cu-container',
+    '.uEierd',
+    '[data-text-ad]',
+    '[aria-label="Ads"]',
+    '[aria-label="Iklan"]',
+  ];
+
+  const YOUTUBE_AD_CSS = [
+    'ytd-engagement-panel-section-list-renderer[target-id^="shopping_panel"]',
+    'ytd-engagement-panel-section-list-renderer[target-id*="shopping"]',
+    'ytd-merch-shelf-renderer',
+    'ytm-merch-shelf-renderer',
+    'ytd-product-details-card-renderer',
+    'ytd-shopping-timely-shelf-renderer',
+    '#shopping-timely-shelf',
+    '.ytShoppingTimelyShelfContentViewModelHost',
+    '.ytp-suggested-action',
+    '.ytp-suggested-action-badge',
+    'ytd-ad-slot-renderer',
+    'ytd-in-feed-ad-layout-renderer',
+    'ytd-display-ad-renderer',
+    'ytd-promoted-sparkles-web-renderer',
+    'ytd-promoted-video-renderer',
+    'ytd-companion-slot-renderer',
+    'ytd-action-companion-ad-renderer',
+    'ytd-banner-promo-renderer',
+    '#masthead-ad',
+    'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
+    'ytd-rich-item-renderer:has(ytd-display-ad-renderer)',
+  ];
+
+  const FACEBOOK_AD_CSS = [
+    '[data-ob-meta-ad="1"]',
+    '[data-pagelet^="FeedUnit_"]:has(a[href*="/ads/about"])',
+    '[data-pagelet^="FeedUnit_"]:has(a[href*="/ads/preferences"])',
+    '[data-pagelet^="FeedUnit_"]:has(a[attributionsrc*="/privacy_sandbox/comet/register/source"])',
+    'div[role="feed"] > div:has(a[href*="/ads/about"])',
+    'div[role="feed"] > div:has(a[href*="/ads/preferences"])',
+    'div[role="feed"] > div:has(a[attributionsrc*="/privacy_sandbox/comet/register/source"])',
+    'div[role="feed"] > div:has([data-ad-rendering-role])',
+    'div[role="feed"] > div:has([aria-label="Bersponsor"])',
+    'div[role="feed"] > div:has([aria-label="Sponsored"])',
+    'div[role="complementary"] [data-pagelet*="Sponsored" i]',
+  ];
+
+  const INSTAGRAM_AD_CSS = [
+    'article[data-ob-meta-ad="1"]',
+    'article:has(a[href*="facebook.com/ads/"])',
+    'article:has(a[href*="/ads/about"])',
+    'article:has([aria-label="Bersponsor"])',
+    'article:has([aria-label="Sponsored"])',
+  ];
+
+  const ADSENSE_COLLAPSE_RULE =
+    'ins.adsbygoogle[data-ad-client],ins.adsbygoogle[data-ad-slot]{height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;border:0!important;padding:0!important;margin:0!important}';
+
+  const FALLBACK_GLOBAL = [
+    '[id^="div-gpt-ad"]',
+    '[id^="google_ads_iframe"]',
+    '[data-google-query-id]',
+    'iframe[src*="doubleclick"]',
+    'iframe[src*="googlesyndication"]',
+    'iframe[src*="adnxs.com"]',
+    'iframe[src*="adsterra"]',
+    'iframe[src*="highperformanceformat"]',
+    'iframe[src*="topcreativeformat"]',
+    'iframe[src*="exoclick"]',
+    'iframe[src*="juicyads"]',
+    'iframe[src*="magsrv"]',
+    'iframe[src*="mgid.com"]',
+    'a[href*="goratu.site"]',
+    'a[href*="akseskaiko"]',
+    'a[href*="kegz.site"]',
+    'a[href*="menujupenta"]',
+    'a[href*="injd.site"]',
+    'a[href*="orangarab"]',
+    'a[href*="edmondgroovy"]',
+    'a[href*="klik.fun"]',
+    'a[href*="goid.space"]',
+    'a[href*="terbangrusia"]',
+    'a[href*="bergurukecina"]',
+    'a[target="_blank"][rel~="sponsored"]:has(> img:only-child)',
+    'a[target="_blank"]:has(> img[src*="/s16000/test." i]:only-child)',
+    'a:has(> img[src*="/0ads/"])',
+    'a:has(> img[src*="/img/ads/"])',
+    'img[src*="/0ads/"]',
+    'img[src*="/img/ads/"]',
+  ];
+
+  const JUDOL_RE =
+    /(?:\/0ads\/|\/img\/ads\/|\/banner\/get|\/s16000\/test\.|popunder|popads|popcash|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|juicyads|magsrv|realsrv|tsyndicate|onclickalgo|onclickperformance|admaven|adcash|adskeeper|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|togel|judol|rungkad|\bjudi\d*\b|\bslot\d*\b|[a-z]{4,}(?:77|777|88|888|89|138|168|188|288|303|4d)\b|klik\.fun|goratu\.site|akseskaiko|kegz\.site|menujupenta|injd\.site|orangarab|edmondgroovy|goid\.space|terbangrusia|bergurukecina)/i;
+  const REDIR_RE = /[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:)/i;
+  const SAFE_HOST_RE =
+    /(?:^|\.)(?:google\.|googleapis\.com|gstatic\.com|youtube\.com|youtu\.be|github\.com|githubusercontent\.com|gitlab\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|linkedin\.com|reddit\.com|wikipedia\.org|saweria\.co|trakteer\.id|ko-fi\.com|patreon\.com|paypal\.com|stripe\.com|cloudflare\.com|mozilla\.org|microsoft\.com|apple\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com)$/i;
+
+  function getHost(u) {
+    try {
+      return new URL(String(u || ''), window.location.href).hostname.toLowerCase();
+    } catch {
+      return '';
+    }
+  }
+
+  function sameRootDomain(h) {
+    if (!h) return false;
+    const c = (window.location.hostname || '').toLowerCase();
+    if (h === c) return true;
+    const hp = h.split('.').slice(-2).join('.');
+    const cp = c.split('.').slice(-2).join('.');
+    return hp === cp && hp.indexOf('.') > 0;
+  }
+
+  function isSafeHost(u) {
+    const h = getHost(u);
+    if (!h) return true;
+    try {
+      const parsed = new URL(String(u || ''), window.location.href);
+      if (REDIR_RE.test(parsed.pathname + parsed.search)) return false;
+    } catch {}
+    return sameRootDomain(h) || SAFE_HOST_RE.test(h);
+  }
+
+  function getHostInfo() {
+    const loc = window.location;
+    const host = (loc.hostname || '').toLowerCase();
+    const isGoogle =
+      host === 'google.com' ||
+      /^(?:www\.)?google\.(?:com|co\.[a-z]{2}|[a-z]{2})$/.test(host);
+    const isGoogleSearch =
+      isGoogle && (loc.pathname.startsWith('/search') || loc.search.includes('q='));
+    const isYouTube = host === 'youtube.com' || host.endsWith('.youtube.com');
+    const isFacebook =
+      host === 'facebook.com' ||
+      host === 'www.facebook.com' ||
+      host === 'web.facebook.com' ||
+      host === 'm.facebook.com' ||
+      host === 'mobile.facebook.com' ||
+      host === 'touch.facebook.com' ||
+      host === 'mbasic.facebook.com';
+    const isInstagram =
+      host === 'instagram.com' ||
+      host === 'www.instagram.com' ||
+      host === 'm.instagram.com';
+    return { host, isGoogleSearch, isYouTube, isFacebook, isInstagram };
+  }
+
+  function filterValidSelectors(list) {
+    const out = [];
+    const probe = document.createElement('div');
+    const cssApi = globalThis.CSS;
+    for (const sel of list) {
+      if (typeof sel !== 'string' || !sel.trim()) continue;
+      try {
+        if (cssApi && typeof cssApi.supports === 'function') {
+          if (!cssApi.supports(`selector(${sel})`)) continue;
+        } else {
+          probe.matches(sel);
+        }
+        out.push(sel);
+      } catch {
+        // Lewati selektor tidak valid
+      }
+    }
+    return out;
+  }
+
+  function injectRawStyle(id, cssText) {
+    if (!cssText) return;
+    let style = document.querySelector(`style[data-omniblock-ext="${id}"]`);
+    if (!style) {
+      style = document.createElement('style');
+      style.setAttribute('data-omniblock-ext', id);
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = cssText;
+  }
+
+  function injectStyle(id, selectors) {
+    const valid = filterValidSelectors(selectors);
+    if (valid.length === 0) return;
+    injectRawStyle(id, `${valid.join(',')} { display: none !important; }`);
+  }
+
+  function removeAllOmniBlockStyles() {
+    document.querySelectorAll('style[data-omniblock-ext]').forEach((el) => el.remove());
+  }
+
+  const countedCosmeticNodes = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function reportNodeOnce(el, category, detail) {
+    if (!el || !countedCosmeticNodes) return;
+    if (countedCosmeticNodes.has(el)) return;
+    countedCosmeticNodes.add(el);
+    queueBlockedEvent(category, detail);
+  }
+
+  function hideBannerAnchor(a) {
+    a.style.removeProperty('visibility');
+    delete a.dataset.obPending;
+    reportNodeOnce(a, 'cosmetic', a.hostname || a.getAttribute('href') || 'banner');
+    a.style.setProperty('display', 'none', 'important');
+    let cur = a.parentElement;
+    for (let depth = 0; depth < 3 && cur && isAdOnlyWrapper(cur); depth++) {
+      const cs = getComputedStyle(cur);
+      if (
+        cs.position === 'fixed' ||
+        cs.position === 'sticky' ||
+        /banner|floating|iklan|ads/i.test(`${cur.id} ${cur.className}`) ||
+        (cur.querySelectorAll('a').length <= 2 && (cur.innerText || '').trim().length <= 25)
+      ) {
+        cur.style.setProperty('display', 'none', 'important');
+        cur = cur.parentElement;
+      } else {
+        break;
+      }
+    }
+  }
+
+  function releaseAnchorHold(a) {
+    if (a && a.dataset && a.dataset.obPending) {
+      delete a.dataset.obPending;
+      if (a.style.display !== 'none') {
+        a.style.removeProperty('visibility');
+      }
+    }
+  }
+
+  function classifyBannerImg(a, im, safe) {
+    const src = String(im.getAttribute('src') || im.getAttribute('data-src') || im.currentSrc || '');
+    const alt = String(im.getAttribute('alt') || im.getAttribute('title') || '');
+    if (JUDOL_RE.test(src) || JUDOL_RE.test(alt)) return 1;
+    if (safe) return 0;
+    if (a.closest('header, nav, footer, article, .post-content, .entry-content, .banner-captcha')) return 0;
+    if (!/\.gif(?:$|\?)/i.test(src) && sameRootDomain(getHost(src))) return 0;
+    const meta = `${a.className} ${im.className} ${src}`.toLowerCase();
+    if (/(?:logo|avatar|icon|badge|thumb|poster)/.test(meta)) return 0;
+    const rect = im.getBoundingClientRect();
+    const w = im.naturalWidth || rect.width || 0;
+    const h = im.naturalHeight || rect.height || 0;
+    if (w === 0 || h === 0) return im.complete ? 0 : -1;
+    const ratio = w / Math.max(1, h);
+    const wideGif = /\.gif(?:$|\?)/i.test(src) && w >= 180 && h >= 30 && ratio >= 2.0;
+    const wideStrip = w >= 240 && h >= 32 && ratio >= 2.7;
+    const inAdBox = Boolean(
+      a.closest(
+        '[id*="banner" i],[class*="banner" i],[class*="floating" i],[id*="floating" i],[class*="iklan" i],[id*="iklan" i],[class*="sponsor" i],[class*="ads" i],[id*="ads" i]',
+      ),
+    );
+    if (wideGif || wideStrip || (inAdBox && a.target === '_blank' && w >= 160 && h >= 32)) {
+      return 1;
+    }
+    return 0;
+  }
+
+  function inspectAnchorNode(a) {
+    if (!a || a.style.display === 'none') return;
+    const href = String(a.getAttribute('href') || '');
+    if (!href || href.startsWith('#')) return;
+    const rel = String(a.getAttribute('rel') || '');
+    const imgs = a.querySelectorAll('img');
+    if (!imgs.length && !/sponsored/i.test(rel)) return;
+    const safe = isSafeHost(href);
+    const hit =
+      JUDOL_RE.test(href) ||
+      JUDOL_RE.test(String(a.getAttribute('title') || '')) ||
+      (/sponsored/i.test(rel) && !sameRootDomain(getHost(href))) ||
+      (!safe && REDIR_RE.test(href));
+    if (hit) {
+      hideBannerAnchor(a);
+      return;
+    }
+    let pending = false;
+    for (const im of imgs) {
+      const verdict = classifyBannerImg(a, im, safe);
+      if (verdict === 1) {
+        hideBannerAnchor(a);
+        return;
+      }
+      if (verdict === -1) {
+        pending = true;
+        if (!im.dataset.obHook) {
+          im.dataset.obHook = '1';
+          im.addEventListener('load', () => inspectAnchorNode(a), { once: true });
+          im.addEventListener('error', () => releaseAnchorHold(a), { once: true });
+        }
+      }
+    }
+    if (pending && a.target === '_blank' && (a.textContent || '').trim().length <= 3) {
+      a.dataset.obPending = '1';
+      a.style.setProperty('visibility', 'hidden', 'important');
+      window.setTimeout(() => releaseAnchorHold(a), 2500);
+    } else {
+      releaseAnchorHold(a);
+    }
+  }
+
+  function isAdOnlyWrapper(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    if (
+      el.querySelector(
+        'h1,h2,h3,h4,h5,h6,nav,header,main,article,section,aside,form,input,textarea,select,table,video,audio',
+      )
+    ) {
+      return false;
+    }
+    const anchors = el.querySelectorAll('a[href]');
+    for (const x of anchors) {
+      if (x.style.display !== 'none') return false;
+    }
+    const text = (el.innerText || '')
+      .replace(/\b(?:close|tutup|lewati|skip)\b|[×x✕]/gi, '')
+      .trim();
+    return text.length <= 25;
+  }
+
+  function cleanElementTree(root) {
+    try {
+      if (!root || root.nodeType !== 1) return;
+      if (root.tagName === 'A' && root.hasAttribute('href')) inspectAnchorNode(root);
+      if (root.tagName === 'IMG') {
+        const ssrc = String(root.getAttribute('src') || root.getAttribute('data-src') || root.currentSrc || '');
+        const salt = String(root.getAttribute('alt') || '');
+        if (/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(ssrc) || JUDOL_RE.test(salt)) {
+          const tgt = root.closest('a') || root;
+          reportNodeOnce(tgt, 'cosmetic', getHost(ssrc) || 'ad-image');
+          tgt.style.setProperty('display', 'none', 'important');
+        }
+        const pa = root.closest('a[href]');
+        if (pa) inspectAnchorNode(pa);
+      }
+      if (root.tagName === 'IFRAME' && root.hasAttribute('src')) {
+        if (JUDOL_RE.test(String(root.getAttribute('src') || ''))) {
+          reportNodeOnce(root, 'cosmetic', getHost(root.getAttribute('src')) || 'ad-frame');
+          root.style.setProperty('display', 'none', 'important');
+        }
+      }
+      const anchors = root.querySelectorAll('a[href]');
+      for (const a of anchors) inspectAnchorNode(a);
+
+      const soloImgs = root.querySelectorAll('img');
+      for (const img of soloImgs) {
+        const src = String(img.getAttribute('src') || img.getAttribute('data-src') || img.currentSrc || '');
+        const alt = String(img.getAttribute('alt') || '');
+        if (/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(src) || JUDOL_RE.test(alt)) {
+          const target = img.closest('a') || img;
+          reportNodeOnce(target, 'cosmetic', getHost(src) || 'ad-image');
+          target.style.setProperty('display', 'none', 'important');
+        }
+      }
+      const adFrames = root.querySelectorAll('iframe[src]');
+      for (const fr of adFrames) {
+        const fsrc = String(fr.getAttribute('src') || '');
+        if (JUDOL_RE.test(fsrc)) {
+          reportNodeOnce(fr, 'cosmetic', getHost(fsrc) || 'ad-frame');
+          fr.style.setProperty('display', 'none', 'important');
+        }
+      }
+    } catch {
+      // Abaikan error DOM sementara saat page masih loading
+    }
+  }
+
+  function cleanJudolDom() {
+    cleanElementTree(document.body || document.documentElement);
+  }
+
+  function hideGoogleSponsoredInDom() {
+    const sponsoredTexts = new Set([
+      'sponsored',
+      'sponsored results',
+      'bersponsor',
+      'hasil bersponsor',
+      'iklan',
+      'hide sponsored results',
+      'sembunyikan hasil bersponsor',
+    ]);
+    document
+      .querySelectorAll('#taw, #tads, #tadsb, #tvcap, #bottomads, #rhs [data-text-ad], .uEierd, [data-text-ad]')
+      .forEach((el) => {
+        if (el.id === 'taw') {
+          const hasAd =
+            el.querySelector('[data-text-ad], a[href*="/aclk?"], .uEierd') !== null ||
+            Array.from(el.querySelectorAll('span, div, h1, h2')).some((n) =>
+              sponsoredTexts.has((n.textContent || '').trim().toLowerCase()),
+            );
+          if (hasAd) {
+            reportNodeOnce(el, 'cosmetic', 'google-sponsored');
+            el.style.setProperty('display', 'none', 'important');
+          }
+        } else {
+          reportNodeOnce(el, 'cosmetic', 'google-ad');
+          el.style.setProperty('display', 'none', 'important');
+        }
+      });
+  }
+
+  const { host, isGoogleSearch, isYouTube, isFacebook, isInstagram } = getHostInfo();
+  let googleObserver = null;
+
+  if (isGoogleSearch) {
+    injectStyle('google-fast', GOOGLE_SEARCH_CSS);
+    hideGoogleSponsoredInDom();
+    const ObserverCtor = globalThis.MutationObserver;
+    if (ObserverCtor) {
+      googleObserver = new ObserverCtor(() => hideGoogleSponsoredInDom());
+      googleObserver.observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
+  if (isYouTube) {
+    injectStyle('youtube-fast', YOUTUBE_AD_CSS);
+  } else if (isFacebook) {
+    injectStyle('meta-fb-fast', FACEBOOK_AD_CSS);
+  } else if (isInstagram) {
+    injectRawStyle(
+      'meta-ig-fast',
+      `${INSTAGRAM_AD_CSS.join(',')}{height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important}`,
+    );
+  } else if (!isTrustedPlatform) {
+    injectRawStyle('adsense-collapse', ADSENSE_COLLAPSE_RULE);
+    injectStyle('judol-fallback', FALLBACK_GLOBAL);
+  }
+
+  let judolObserver = null;
+  if (!isYouTube && !isFacebook && !isInstagram && !isTrustedPlatform && typeof globalThis.MutationObserver === 'function') {
+    judolObserver = new globalThis.MutationObserver((mutations) => {
+      if (document.documentElement.dataset.omniblockPaused === '1') return;
+      for (const mut of mutations) {
+        for (const node of mut.addedNodes) {
+          if (node && node.nodeType === 1) cleanElementTree(node);
+        }
+      }
+    });
+    judolObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  function applyUserBlockedElements(userMap) {
+    const existing = document.querySelector('style[data-omniblock-ext="user-blocked"]');
+    if (!userMap || typeof userMap !== 'object' || document.documentElement.dataset.omniblockPaused === '1') {
+      if (existing) existing.remove();
+      return;
+    }
+    const matched = [];
+    for (const [dom, sels] of Object.entries(userMap)) {
+      if ((host === dom || host.endsWith(`.${dom}`)) && Array.isArray(sels)) {
+        for (const s of sels) {
+          if (typeof s === 'string' && s.trim()) {
+            const parts = s.split(',').map((p) => p.trim()).filter(Boolean);
+            for (const part of parts) {
+              if (!matched.includes(part)) matched.push(part);
+            }
+          }
+        }
+      }
+    }
+    const valid = filterValidSelectors(matched);
+    if (valid.length === 0) {
+      if (existing) existing.remove();
+      return;
+    }
+    const scoped = valid.map((s) => `${s}:not(#omniblock-element-picker-host)`).join(',');
+    injectRawStyle('user-blocked', `${scoped} { display: none !important; }`);
+  }
+
+  function applyFeatureFlags(features, paused) {
+    const f = {
+      blockPopups: true,
+      antiAdblockBypass: true,
+      blockCookieBanners: true,
+      ytAdblock: true,
+      ytHideShorts: false,
+      ytHideEndCards: false,
+      enableRightClick: true,
+      ...(features && typeof features === 'object' ? features : {}),
+    };
+    document.documentElement.dataset.obBlockPopups = f.blockPopups ? '1' : '0';
+    document.documentElement.dataset.obAntiAdblock = f.antiAdblockBypass ? '1' : '0';
+    document.documentElement.dataset.obYtAdblock = f.ytAdblock ? '1' : '0';
+    document.documentElement.dataset.obEnableRightClick = f.enableRightClick ? '1' : '0';
+
+    const rm = (id) => {
+      const el = document.querySelector(`style[data-omniblock-ext="${id}"]`);
+      if (el) el.remove();
+    };
+    if (paused) {
+      rm('cookie-banners');
+      rm('yt-shorts');
+      rm('yt-endcards');
+      rm('youtube-fast');
+      rm('enable-right-click');
+      return;
+    }
+    if (!isTrustedPlatform && f.enableRightClick) {
+      injectRawStyle(
+        'enable-right-click',
+        '*:not(input):not(textarea){-webkit-user-select:text !important;-moz-user-select:text !important;-ms-user-select:text !important;user-select:text !important;}',
+      );
+    } else {
+      rm('enable-right-click');
+    }
+    if (!isTrustedPlatform && f.blockCookieBanners) {
+      injectStyle('cookie-banners', COOKIE_BANNER_CSS);
+    } else {
+      rm('cookie-banners');
+    }
+    if (isYouTube) {
+      if (f.ytAdblock) injectStyle('youtube-fast', YOUTUBE_AD_CSS);
+      else rm('youtube-fast');
+      if (f.ytHideShorts) injectStyle('yt-shorts', YT_SHORTS_CSS);
+      else rm('yt-shorts');
+      if (f.ytHideEndCards) injectStyle('yt-endcards', YT_ENDCARDS_CSS);
+      else rm('yt-endcards');
+    }
+  }
+
+  let clickGuardAttached = false;
+
+  async function hydrateFromStorage() {
+    try {
+      const data = await chrome.storage.local.get([
+        'enabled',
+        'incognitoBypass',
+        'exceptionDomains',
+        'sitePausedHosts',
+        'globalPausedUntil',
+        'extFeatures',
+        'generichideDomains',
+        'cosmeticSelectors',
+        'domainCosmeticMap',
+        'domainCosmeticExceptions',
+        'userBlockedElements',
+      ]);
+
+      const globalPaused = typeof data.globalPausedUntil === 'number' && data.globalPausedUntil > Date.now();
+      const disabled =
+        data.enabled === false ||
+        globalPaused ||
+        (data.incognitoBypass && chrome.extension?.inIncognitoContext);
+      const normHost = host.replace(/^www\./, '');
+      const exceptions = [
+        ...(Array.isArray(data.exceptionDomains) ? data.exceptionDomains : []),
+        ...(Array.isArray(data.sitePausedHosts) ? data.sitePausedHosts : []),
+      ];
+      const isWhitelisted = exceptions.some((d) => {
+        if (typeof d !== 'string') return false;
+        const clean = d.trim().toLowerCase().replace(/^www\./, '');
+        return Boolean(clean && (normHost === clean || normHost.endsWith(`.${clean}`)));
+      });
+
+      if (disabled || isWhitelisted) {
+        document.documentElement.dataset.omniblockPaused = '1';
+        if (googleObserver) {
+          googleObserver.disconnect();
+          googleObserver = null;
+        }
+        if (judolObserver) {
+          judolObserver.disconnect();
+          judolObserver = null;
+        }
+        removeAllOmniBlockStyles();
+        applyFeatureFlags(data.extFeatures, true);
+        return;
+      }
+      delete document.documentElement.dataset.omniblockPaused;
+      applyFeatureFlags(data.extFeatures, false);
+
+      const genericHidden = Array.isArray(data.generichideDomains)
+        ? data.generichideDomains.some(
+            (d) => typeof d === 'string' && (host === d || host.endsWith(`.${d}`)),
+          )
+        : false;
+
+      const excMap =
+        data.domainCosmeticExceptions && typeof data.domainCosmeticExceptions === 'object'
+          ? data.domainCosmeticExceptions
+          : {};
+      const blockedForDomain = new Set();
+      for (const [dom, sels] of Object.entries(excMap)) {
+        if ((host === dom || host.endsWith(`.${dom}`)) && Array.isArray(sels)) {
+          for (const s of sels) blockedForDomain.add(s);
+        }
+      }
+
+      if (genericHidden || isTrustedPlatform) {
+        const jStyle = document.querySelector('style[data-omniblock-ext="judol-fallback"]');
+        if (jStyle) jStyle.remove();
+      } else if (!isYouTube) {
+        const filteredFallback = FALLBACK_GLOBAL.filter((s) => !blockedForDomain.has(s));
+        injectStyle('judol-fallback', filteredFallback);
+        if (Array.isArray(data.cosmeticSelectors) && data.cosmeticSelectors.length > 0) {
+          const filteredGlobal = data.cosmeticSelectors.filter((s) => !blockedForDomain.has(s));
+          injectStyle('global', filteredGlobal);
+        }
+      }
+
+      if (!isTrustedPlatform || isYouTube || isGoogleSearch) {
+        const domainMap =
+          data.domainCosmeticMap && typeof data.domainCosmeticMap === 'object'
+            ? data.domainCosmeticMap
+            : {};
+        const matchedDomainSelectors = [];
+        for (const [dom, sels] of Object.entries(domainMap)) {
+          if ((host === dom || host.endsWith(`.${dom}`)) && Array.isArray(sels)) {
+            for (const s of sels) {
+              if (!blockedForDomain.has(s)) matchedDomainSelectors.push(s);
+            }
+          }
+        }
+        if (matchedDomainSelectors.length > 0) {
+          injectStyle('domain', matchedDomainSelectors);
+        }
+      }
+
+      applyUserBlockedElements(data.userBlockedElements);
+
+      if (!isTrustedPlatform && !clickGuardAttached) {
+        clickGuardAttached = true;
+        document.addEventListener(
+          'click',
+          (ev) => {
+            if (document.documentElement.dataset.omniblockPaused === '1') return;
+            const target = ev.target;
+            if (!(target instanceof Element)) return;
+            if (target.id === 'omniblock-element-picker-host' || target.hasAttribute('data-omniblock-ui') || target.closest('[data-omniblock-ui]')) return;
+            const anchor = target.closest('a');
+            if (anchor) {
+              const href = String(anchor.href || '');
+              if (href && !isSafeHost(href) && (JUDOL_RE.test(href) || (anchor.target === '_blank' && JUDOL_RE.test(anchor.innerHTML || '')))) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                hideBannerAnchor(anchor);
+                return;
+              }
+            }
+            const cs = getComputedStyle(target);
+            const isUiModalOrBackdrop =
+              target.hasAttribute('role') ||
+              target.hasAttribute('aria-modal') ||
+              target.hasAttribute('data-radix-portal') ||
+              /modal|backdrop|dialog|drawer|popover|overlay/i.test(`${target.id} ${target.className}`) ||
+              Boolean(target.closest('[role="dialog"], [aria-modal="true"], dialog'));
+            if (
+              !isUiModalOrBackdrop &&
+              cs.position === 'fixed' &&
+              parseInt(cs.zIndex || '0', 10) >= 999 &&
+              (parseFloat(cs.opacity || '1') < 0.1 || cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent') &&
+              target.clientWidth > window.innerWidth * 0.5 &&
+              target.clientHeight > window.innerHeight * 0.5 &&
+              (target.innerText || '').trim().length === 0 &&
+              !target.querySelector('video, img, input, button')
+            ) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+              queueBlockedEvent('popup', 'invisible-overlay');
+              target.remove();
+            }
+          },
+          true,
+        );
+      }
+
+      if (!isTrustedPlatform) {
+        cleanJudolDom();
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', cleanJudolDom, { once: true });
+        }
+        window.addEventListener('load', cleanJudolDom);
+      }
+    } catch {
+      // Abaikan halaman terbatas (chrome://, about:, dll.)
+    }
+  }
+
+  if (chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local') return;
+      if (
+        changes.enabled ||
+        changes.sitePausedHosts ||
+        changes.exceptionDomains ||
+        changes.globalPausedUntil ||
+        changes.extFeatures
+      ) {
+        void hydrateFromStorage();
+      } else if (changes.userBlockedElements) {
+        applyUserBlockedElements(changes.userBlockedElements.newValue);
+      }
+    });
+  }
+
+  void hydrateFromStorage();
+})();

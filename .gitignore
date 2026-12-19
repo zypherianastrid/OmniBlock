@@ -1,0 +1,12 @@
+node_modules/
+dist/
+visual-diff-output/
+release/
+src-tauri/target/
+Shieldly – Adblocker Desktop App-project.zip
+Shieldly – Adblocker Desktop App-project/
+design-reference/
+**/_metadata/
+tsconfig.tsbuildinfo
+*.log
+.DS_Store
