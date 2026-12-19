@@ -3,6 +3,19 @@
 All notable changes to **OmniBlock** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] — 2026-12-20
+
+### Fixed
+- **Eliminated CSP violations in `popup_blocker.js`:** Neutralized legacy userscript `flushPageCache()` (`XMLHttpRequest GET window.location.href`) that violated strict `connect-src` CSP inside embedded iframes (e.g., `perplexity.ai` analytics frames).
+- **Guarded `MutationObserver.observe()` calls in `popup_blocker.js`:** Added `document.documentElement &&` checks across all 3 observers to prevent `TypeError: parameter 1 is not of type 'Node'` during early `document_start` execution on empty/child frames.
+- **Verified:** Zero XHR/fetch requests, zero CSP violations, and zero console/page errors in strict-CSP iframe Playwright test; 10/10 popup shield E2E regression tests passed.
+
+### Changed
+- Bumped application, Rust backend, frontend fallbacks, test fixtures, and Chromium/Firefox MV3 extensions from `1.1.1` → `1.1.2`.
+- Rebuilt Windows x64 NSIS installer (`OmniBlock_1.1.2_x64-setup.exe`).
+
+---
+
 ## [1.1.1] — 2026-12-19
 
 ### Fixed
