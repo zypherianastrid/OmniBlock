@@ -3,6 +3,24 @@
 All notable changes to **OmniBlock** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] — 2026-12-19
+
+### Fixed
+- **Intent-aware Popup, Popunder & Click-Jacking Shield (`popup_shield.js`):**
+  - Distinguishes user intent per click: **auto/no-gesture** and **plain text clicks** block all popups (`window.open`, `about:blank`, same-origin `/go/`, synthetic `<a target="_blank">.click()`); **Play / video player clicks** block popup redirects while keeping Play working normally; **legitimate Download / action clicks** receive a **1-shot token** (`consumed`) allowing safe hosts (`mediafire`, `mega`, `gofile`, `pixeldrain`, `terabox`, `dropbox`, `drive.google.com`, `github`, etc.) and blocking secondary popunders in the same click.
+  - Detects and removes transparent click-jacking overlays directly over video players regardless of `z-index` (or class names containing `overlay`/`backdrop`/`modal`), automatically forwarding the user's click straight to the Play button underneath.
+  - Added `Location.prototype.assign`/`replace` protection against explicit ad/popunder/gambling redirects.
+  - Fixed `makeMockWindow` `Proxy` returning a function for `.then` (prevented infinite hang on `await window.open(...)`).
+- **Full `<iframe>` coverage (`manifest.json`):** Enabled `all_frames: true` and `match_about_blank: true` for `MAIN` world scripts and `content.js` so embedded movie players are protected.
+- **Cross-tab popunder fallback (`background.js`):** Automatically closes opener-spawned tabs navigating to explicit popunder/gambling ad networks while leaving normal user/download tabs untouched.
+- **Verified:** 10/10 real-world Python Playwright E2E scenarios passed.
+
+### Changed
+- Bumped application, Rust backend, frontend fallbacks, test fixtures, and Chromium/Firefox MV3 extensions from `1.1.0` → `1.1.1`.
+- Rebuilt Windows x64 NSIS installer (`OmniBlock_1.1.1_x64-setup.exe`).
+
+---
+
 ## [1.1.0] — 2026-12-19
 
 ### Added

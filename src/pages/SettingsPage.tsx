@@ -64,7 +64,7 @@ export function SettingsPage() {
     void initProfiles();
   }, [initProtection, initProfiles]);
 
-  const version = appInfo?.version ?? '1.1.0';
+  const version = appInfo?.version ?? '1.1.1';
 
   const handleSave = async () => {
     try {

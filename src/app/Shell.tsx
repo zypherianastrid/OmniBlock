@@ -49,7 +49,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const appInfo = useSettingsStore((s) => s.appInfo);
-  const version = appInfo?.version ?? '1.1.0';
+  const version = appInfo?.version ?? '1.1.1';
   const activeProfileId = appInfo?.activeProfile.id ?? '';
   const profileName = appInfo?.activeProfile.name ?? t('shell.profileName');
   const profileAvatar = appInfo?.activeProfile.avatar ?? '';
