@@ -309,12 +309,28 @@
     'ytd-merch-shelf-renderer',
     'ytm-merch-shelf-renderer',
     'ytd-product-details-card-renderer',
+    'ytd-shopping-product-details-card-renderer',
     'ytd-shopping-timely-shelf-renderer',
     '#shopping-timely-shelf',
     '.ytShoppingTimelyShelfContentViewModelHost',
+    '#sticker-layer',
+    '.sticker-layer',
+    'yt-overlay-product-sticker',
+    'yt-overlay-sticker',
+    '.ytOverlayProductStickerHost',
+    'yt-product-sticker-action',
+    '.ytProductStickerActionHost',
+    '.ytReelMetapanelViewModelMetapanelItem:has(yt-overlay-product-sticker)',
+    'yt-shopping-overlay-product-sticker',
+    'yt-shorts-shopping-product-sticker-view-model',
+    'ytd-reel-shopping-overlay-renderer',
+    '[class*="product-sticker" i]',
+    '[class*="ProductSticker"]',
+    '.ytp-featured-product',
     '.ytp-suggested-action',
     '.ytp-suggested-action-badge',
     'ytd-ad-slot-renderer',
+    'ad-slot-renderer',
     'ytd-in-feed-ad-layout-renderer',
     'ytd-display-ad-renderer',
     'ytd-promoted-sparkles-web-renderer',
@@ -322,8 +338,18 @@
     'ytd-companion-slot-renderer',
     'ytd-action-companion-ad-renderer',
     'ytd-banner-promo-renderer',
+    'ytd-enforcement-message-view-model',
+    'tp-yt-paper-dialog:has(ytd-enforcement-message-view-model)',
+    '#page-manager:has(#player-error-message-container #subreason a.yt-simple-endpoint[href="https://support.google.com/youtube/answer/3037019"]) yt-playability-error-supported-renderers#error-screen',
     '#masthead-ad',
+    '#shorts-inner-container > .ytd-shorts:has(> .ytd-reel-video-renderer > ytd-ad-slot-renderer)',
+    'ytd-reel-video-renderer:has(ytd-ad-slot-renderer)',
+    'ytd-reel-video-renderer:has(ad-slot-renderer)',
+    'ytd-reel-video-renderer[is-ad]',
+    'ytm-reel-video-renderer:has(ad-slot-renderer)',
+    'ytm-reel-video-renderer[is-ad]',
     'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
+    'ytd-rich-item-renderer:has(ad-slot-renderer)',
     'ytd-rich-item-renderer:has(ytd-display-ad-renderer)',
   ];
 
@@ -464,11 +490,16 @@
 
   function injectRawStyle(id, cssText) {
     if (!cssText) return;
+    const target = document.head || document.documentElement;
+    if (!target) {
+      document.addEventListener('DOMContentLoaded', () => injectRawStyle(id, cssText), { once: true });
+      return;
+    }
     let style = document.querySelector(`style[data-omniblock-ext="${id}"]`);
     if (!style) {
       style = document.createElement('style');
       style.setAttribute('data-omniblock-ext', id);
-      (document.head || document.documentElement).appendChild(style);
+      target.appendChild(style);
     }
     style.textContent = cssText;
   }
@@ -491,18 +522,37 @@
     queueBlockedEvent(category, detail);
   }
 
+  function isCloseControl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const sig = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute('aria-label') || ''} ${el.getAttribute('title') || ''} ${el.getAttribute('onclick') || ''}`;
+    if (/\b(?:close|tutup|dismiss|hide-ad)\b|display\s*=\s*['"]none['"]/i.test(sig)) return true;
+    const img = el.tagName === 'IMG' ? el : el.querySelector && el.querySelector('img');
+    if (img) {
+      const src = `${img.getAttribute('src') || ''} ${img.getAttribute('alt') || ''}`;
+      if (/(?:close|tutup|dismiss|silang)[^/]*\.(?:png|gif|jpe?g|svg|webp)|\b(?:close|tutup)\b/i.test(src)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function hideBannerAnchor(a) {
     a.style.removeProperty('visibility');
     delete a.dataset.obPending;
     reportNodeOnce(a, 'cosmetic', a.hostname || a.getAttribute('href') || 'banner');
     a.style.setProperty('display', 'none', 'important');
     let cur = a.parentElement;
-    for (let depth = 0; depth < 3 && cur && isAdOnlyWrapper(cur); depth++) {
+    for (let depth = 0; depth < 8 && cur && isAdOnlyWrapper(cur); depth++) {
       const cs = getComputedStyle(cur);
+      const allHiddenAnchors = cur.querySelectorAll('a[href][style*="none"]').length > 0;
+      const nonCloseAnchors = Array.from(cur.querySelectorAll('a')).filter(
+        (x) => x.style.display !== 'none' && !isCloseControl(x),
+      ).length;
       if (
         cs.position === 'fixed' ||
         cs.position === 'sticky' ||
-        /banner|floating|iklan|ads/i.test(`${cur.id} ${cur.className}`) ||
+        /banner|floating|iklan|ads|flfoot|blox/i.test(`${cur.id} ${cur.className}`) ||
+        (allHiddenAnchors && nonCloseAnchors === 0) ||
         (cur.querySelectorAll('a').length <= 2 && (cur.innerText || '').trim().length <= 25)
       ) {
         cur.style.setProperty('display', 'none', 'important');
@@ -602,7 +652,12 @@
     }
     const anchors = el.querySelectorAll('a[href]');
     for (const x of anchors) {
-      if (x.style.display !== 'none') return false;
+      if (x.style.display !== 'none' && !isCloseControl(x)) return false;
+    }
+    const imgs = el.querySelectorAll('img');
+    for (const im of imgs) {
+      const hidden = im.style.display === 'none' || Boolean(im.closest('[style*="display: none"]'));
+      if (!hidden && !isCloseControl(im) && !isCloseControl(im.parentElement)) return false;
     }
     const text = (el.innerText || '')
       .replace(/\b(?:close|tutup|lewati|skip)\b|[×x✕]/gi, '')
@@ -698,7 +753,7 @@
     injectStyle('google-fast', GOOGLE_SEARCH_CSS);
     hideGoogleSponsoredInDom();
     const ObserverCtor = globalThis.MutationObserver;
-    if (ObserverCtor) {
+    if (ObserverCtor && document.documentElement) {
       googleObserver = new ObserverCtor(() => hideGoogleSponsoredInDom());
       googleObserver.observe(document.documentElement, { childList: true, subtree: true });
     }
@@ -719,7 +774,8 @@
   }
 
   let judolObserver = null;
-  if (!isYouTube && !isFacebook && !isInstagram && !isTrustedPlatform && typeof globalThis.MutationObserver === 'function') {
+  function attachJudolObserver() {
+    if (judolObserver || !document.documentElement || typeof globalThis.MutationObserver !== 'function') return;
     judolObserver = new globalThis.MutationObserver((mutations) => {
       if (document.documentElement.dataset.omniblockPaused === '1') return;
       for (const mut of mutations) {
@@ -729,6 +785,13 @@
       }
     });
     judolObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (!isYouTube && !isFacebook && !isInstagram && !isTrustedPlatform && typeof globalThis.MutationObserver === 'function') {
+    if (document.documentElement) {
+      attachJudolObserver();
+    } else {
+      document.addEventListener('DOMContentLoaded', attachJudolObserver, { once: true });
+    }
   }
 
   function applyUserBlockedElements(userMap) {

@@ -193,7 +193,7 @@ export function BrowserPage() {
                     className="mt-[2px] block text-[10px] font-normal text-[#6B6B78] dark:text-[#9698AE]"
                   >
                     {browser.extensionInstalled
-                      ? t('browserPage.extInstalled', { version: browser.extensionVersion ?? '1.1.2' })
+                      ? t('browserPage.extInstalled', { version: browser.extensionVersion ?? '1.2.0' })
                       : t('browserPage.extNotInstalled')}
                   </Text>
                 </Box>

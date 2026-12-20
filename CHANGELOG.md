@@ -3,6 +3,29 @@
 All notable changes to **OmniBlock** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-20
+
+### Added
+- **Built-in Auto-Update System (`src-tauri/src/updater.rs`):**
+  - Checks GitHub Releases API (`releases/latest`) on startup when enabled (plus manual **Check for updates** button in Settings).
+  - Supports **Auto-update** toggle persisted in SQLite (`V13__auto_update.sql`, enabled by default).
+  - Downloads the NSIS installer over HTTPS, verifies its **SHA-256 checksum** against the release `.sha256` asset (FIPS 180-4, rejecting tampered files before launch), restores safety locks/proxy state, and starts the installer seamlessly.
+  - Emits `omniblock://update-available` real-time notification and displays **Download & install** + **Release notes** actions directly inside **Settings → Updates & Appearance**.
+  - Added `OMNIBLOCK_UPDATE_URL` environment variable override for testing and self-hosted mirrors.
+
+### Fixed
+- **YouTube Shorts Ads & Shopping Stickers (`yt_adblock.js`, `content.js`):** Stripped ad entries from `/reel_watch_sequence`, `/reel_item_watch`, and `JSON.parse`; added auto-skip retry for active ad reels and hid shopping/commission stickers (`#sticker-layer`, `yt-overlay-product-sticker`, `yt-shorts-disclosures-view-model`).
+- **YouTube Anti-Interrupt, Auto-Mute & Enforcement (`yt_adblock.js`, `rules/baseline.json`):** Aligned watch hint queue (`eafg` / `channel` / `oaeb`) with uBOL 2026.1218, prevented `eafg`-triggered `muteOnStart: true` via same-byte-length multipart/JSON patching (`noMuteStart`), preserved mute state across auto-skip, guarded `Array.prototype.push` `Uint8Array` probes, and added static DNR rule `109` for fake `googlevideo.com` bait requests.
+- **Universal Popup Shield & Reverse-Popunder Protection (`popup_shield.js`):** Blocked cross-origin reverse popunders and click hijacks via Navigation API `navigate`, `Location.prototype.assign`/`replace`, synthetic `<a>.click()`, and `<form>.submit()`, while preserving same-origin navigation and legitimate `PLAY_MEDIA` same-origin viewer opens on trusted file/media hosts (fixing MEGA `embed → file` playback, adding `mega.io`).
+- **Universal jQuery Null-Property Crash (`popup_blocker.js`):** Guarded `as()`, `ns()`, `ls()`, and `Gs.wrap()` against `null`/`undefined`/non-function properties (e.g., `jQuery.noConflict = null` on MEGA and custom jQuery builds), eliminating `TypeError: Cannot convert undefined or null to object`.
+- **Nested Floating Close-Button Banner Cleanup (`content.js`, `browsers/mod.rs`):** Extended floating banner anchor traversal depth to `8`, detected close-only buttons/icons (`CLOSE ×`), guarded `injectRawStyle()` / `MutationObserver` at early `document_start`, and prioritized core domains in the `domain_cosmetics` cap.
+
+### Changed
+- Bumped application, Rust backend, frontend fallbacks, test fixtures, badges, READMEs, and Chromium/Firefox MV3 extensions from `1.1.2` → `1.2.0`.
+- Rebuilt Windows x64 NSIS installer (`OmniBlock_1.2.0_x64-setup.exe`) with updated bundled extensions.
+
+---
+
 ## [1.1.2] — 2026-12-20
 
 ### Fixed

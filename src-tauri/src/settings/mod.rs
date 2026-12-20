@@ -10,6 +10,7 @@ pub struct AppSettings {
     pub launch_on_startup: bool,
     pub notifications_enabled: bool,
     pub silent_mode: bool,
+    pub auto_update: bool,
     pub language: String,
     pub theme: String,
     pub active_profile_id: String,
@@ -21,6 +22,7 @@ impl Default for AppSettings {
             launch_on_startup: true,
             notifications_enabled: true,
             silent_mode: false,
+            auto_update: true,
             language: "id".to_string(),
             theme: "light".to_string(),
             active_profile_id: "personal".to_string(),
@@ -53,7 +55,7 @@ impl AppSettings {
 
 pub fn load_settings(conn: &Connection) -> Result<AppSettings, OmniBlockError> {
     let row = conn.query_row(
-        "SELECT launch_on_startup, notifications_enabled, silent_mode, language, theme, active_profile_id
+        "SELECT launch_on_startup, notifications_enabled, silent_mode, auto_update, language, theme, active_profile_id
          FROM settings WHERE id = 1",
         [],
         |r| {
@@ -61,9 +63,10 @@ pub fn load_settings(conn: &Connection) -> Result<AppSettings, OmniBlockError> {
                 launch_on_startup: r.get::<_, i64>(0)? != 0,
                 notifications_enabled: r.get::<_, i64>(1)? != 0,
                 silent_mode: r.get::<_, i64>(2)? != 0,
-                language: r.get(3)?,
-                theme: r.get(4)?,
-                active_profile_id: r.get(5)?,
+                auto_update: r.get::<_, i64>(3)? != 0,
+                language: r.get(4)?,
+                theme: r.get(5)?,
+                active_profile_id: r.get(6)?,
             })
         },
     )?;
@@ -80,15 +83,17 @@ pub fn save_settings_to_db(
          SET launch_on_startup = ?1,
              notifications_enabled = ?2,
              silent_mode = ?3,
-             language = ?4,
-             theme = ?5,
-             active_profile_id = ?6,
+             auto_update = ?4,
+             language = ?5,
+             theme = ?6,
+             active_profile_id = ?7,
              updated_at = datetime('now')
          WHERE id = 1",
         params![
             i64::from(settings.launch_on_startup),
             i64::from(settings.notifications_enabled),
             i64::from(settings.silent_mode),
+            i64::from(settings.auto_update),
             settings.language,
             settings.theme,
             settings.active_profile_id,
@@ -121,6 +126,7 @@ mod tests {
             launch_on_startup: false,
             notifications_enabled: false,
             silent_mode: true,
+            auto_update: false,
             language: "en".to_string(),
             theme: "dark".to_string(),
             active_profile_id: "personal".to_string(),

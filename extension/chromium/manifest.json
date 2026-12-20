@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OmniBlock",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmjAza+u3Ai0VYKJ0sWJfr/Wz+qs1XffbiIOm485DLC5+cIVHkqEq31223grcUVfoE3OiM8jJ9ecAkPew4bSfmn1T7hBJZcYfCqPg0SXwt3RIrKshs4VfTgH3tQdBg6L0aQ0TL6A1Rppz2Gf7OxiQF3pyhLqZiUnTRC4nEyOk0WACvua7weinrNMOMqHlXmvS+MycqtfIpgIw1RJ+GQ2XgAjbyX9RdQ44XC8ewc+mxGbEzcK53UghmseHJ8IP6pjrlSJpZuo9A4ptndWryA3sMquPTcY0z1Tk9GdktxeQjvOkbv8PUsTocB12sYFzrfyo4VVkoQTM8z+8fSO0ikfIbwIDAQAB",
   "description": "Ekstensi pendamping OmniBlock untuk pemblokiran iklan, pelacak, popup, banner cookie, pembersih URL, dan elemen kosmetik di browser.",
   "icons": {

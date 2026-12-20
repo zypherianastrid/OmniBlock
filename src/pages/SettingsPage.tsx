@@ -24,7 +24,8 @@ import {
   Switch,
   Text,
 } from '@/ui';
-import { ipc, type AppSettings } from '@/lib/ipc';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { ipc, isTauriRuntime, type AppSettings } from '@/lib/ipc';
 import { useSettingsStore } from '@/features/settings/store';
 import { useProtectionStore } from '@/features/protection/store';
 import { useProfilesStore } from '@/features/profiles/store';
@@ -39,10 +40,13 @@ export function SettingsPage() {
     loading,
     saving,
     checkingUpdate,
+    installingUpdate,
+    updateResult,
     updateDraft,
     saveDraft,
     resetAll,
     checkUpdate,
+    installUpdate,
   } = useSettingsStore();
 
   const [resetDialogOpen, setResetDialogOpen] = React.useState(false);
@@ -64,7 +68,7 @@ export function SettingsPage() {
     void initProfiles();
   }, [initProtection, initProfiles]);
 
-  const version = appInfo?.version ?? '1.1.2';
+  const version = appInfo?.version ?? '1.2.0';
 
   const handleSave = async () => {
     try {
@@ -100,11 +104,45 @@ export function SettingsPage() {
   const handleCheckUpdate = async () => {
     try {
       const res = await checkUpdate();
-      toast.info(res.status === 'disabled' ? t('settings.updates.updateDisabled') : res.message);
+      if (res.status === 'available') {
+        toast.info(
+          t('settings.updates.updateAvailable', { version: res.latestVersion ?? '' }),
+        );
+      } else if (res.status === 'up_to_date') {
+        toast.success(t('settings.updates.upToDate'));
+      } else if (res.status === 'error') {
+        toast.error(res.message || t('settings.updates.updateError'));
+      } else {
+        toast.info(t('settings.updates.updateDisabled'));
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
   };
+
+  const handleInstallUpdate = async () => {
+    if (!updateResult) return;
+    try {
+      await installUpdate(updateResult, true);
+      toast.success(t('settings.updates.updateInstalledToast'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleOpenReleaseNotes = (url: string) => {
+    if (isTauriRuntime()) {
+      void openUrl(url).catch((err) =>
+        toast.error(err instanceof Error ? err.message : String(err)),
+      );
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const updateAvailable =
+    updateResult?.status === 'available' && Boolean(updateResult.latestVersion);
+  const updateHasError = updateResult?.status === 'error';
 
   if (loading) {
     return (
@@ -463,23 +501,69 @@ export function SettingsPage() {
 
               <Row className="justify-between gap-[10px] rounded-[14px] border border-[#ECECF1] bg-[#F7F6FB] p-[12px] text-[12px] font-semibold text-[#14121F] dark:border-[#2C3045] dark:bg-[#25283B] dark:text-[#F2F2F8]">
                 <Row className="min-w-0 gap-[10px]">
-                  <Box className="grid h-[30px] w-[30px] flex-none place-items-center rounded-[9px] bg-[#DFF5EE] text-[#0B7A5C] dark:bg-[#133329] dark:text-[#4CD9B0]">
-                    <Icon name="check-circle" size={16} />
+                  <Box
+                    className={
+                      updateAvailable
+                        ? 'grid h-[30px] w-[30px] flex-none place-items-center rounded-[9px] bg-[#F1EEFF] text-[#5B3FD9] dark:bg-[#2A234E] dark:text-[#A896FF]'
+                        : updateHasError
+                          ? 'grid h-[30px] w-[30px] flex-none place-items-center rounded-[9px] bg-[#FDECEC] text-[#B42318] dark:bg-[#3A1E20] dark:text-[#F97066]'
+                          : 'grid h-[30px] w-[30px] flex-none place-items-center rounded-[9px] bg-[#DFF5EE] text-[#0B7A5C] dark:bg-[#133329] dark:text-[#4CD9B0]'
+                    }
+                  >
+                    <Icon
+                      name={
+                        updateAvailable
+                          ? 'download'
+                          : updateHasError
+                            ? 'alert'
+                            : 'check-circle'
+                      }
+                      size={16}
+                    />
                   </Box>
                   <Box className="min-w-0">
                     <Text className="block truncate tabular-nums">
                       {t('settings.updates.version', { version })}
                     </Text>
                     <Small className="mt-[2px] block truncate text-[10px]">
-                      {appInfo?.osArch
-                        ? `${t('settings.updates.upToDate')} · ${appInfo.osArch}`
-                        : t('settings.updates.upToDate')}
+                      {updateAvailable
+                        ? t('settings.updates.updateAvailable', {
+                            version: updateResult?.latestVersion ?? '',
+                          })
+                        : updateHasError
+                          ? t('settings.updates.updateError')
+                          : appInfo?.osArch
+                            ? `${t('settings.updates.upToDate')} · ${appInfo.osArch}`
+                            : t('settings.updates.upToDate')}
                     </Small>
                   </Box>
                 </Row>
-                <Chip variant="brand" className="flex-none">
-                  {t('settings.updates.badgeLatest')}
+                <Chip
+                  variant={updateAvailable ? 'brand' : updateHasError ? 'danger' : 'brand'}
+                  className="flex-none tabular-nums"
+                >
+                  {updateAvailable
+                    ? t('settings.updates.badgeAvailable', {
+                        version: updateResult?.latestVersion ?? '',
+                      })
+                    : updateHasError
+                      ? t('settings.updates.badgeError')
+                      : t('settings.updates.badgeLatest')}
                 </Chip>
+              </Row>
+
+              <Row className="min-h-[40px] gap-[12px] rounded-[12px] border border-[#ECECF1] bg-[#F7F6FB] px-[12px] py-[8px] dark:border-[#2C3045] dark:bg-[#25283B]">
+                <Box className="min-w-0 flex-1 text-[12px] font-semibold text-[#14121F] dark:text-[#F2F2F8]">
+                  <Text className="block truncate">{t('settings.updates.autoUpdate')}</Text>
+                  <Small className="block truncate text-[10px]">
+                    {t('settings.updates.autoUpdateDesc')}
+                  </Small>
+                </Box>
+                <Switch
+                  aria-label={t('settings.updates.autoUpdate')}
+                  checked={draft.autoUpdate}
+                  onCheckedChange={(checked) => updateDraft('autoUpdate', checked)}
+                />
               </Row>
 
               <Stack className="gap-[8px]">
@@ -512,21 +596,58 @@ export function SettingsPage() {
               </Stack>
             </Stack>
 
-            <Button
-              variant="outline"
-              onClick={handleCheckUpdate}
-              disabled={checkingUpdate}
-              className="h-[38px] w-full text-[12px]"
-            >
-              <Icon
-                name="refresh"
-                size={14}
-                className={checkingUpdate ? 'animate-spin' : undefined}
-              />
-              <Text>
-                {checkingUpdate ? t('settings.updates.checking') : t('settings.updates.checkNow')}
-              </Text>
-            </Button>
+            <Stack className="gap-[8px]">
+              {updateAvailable && updateResult?.downloadUrl && updateResult?.assetName && (
+                <Button
+                  variant="primary"
+                  onClick={handleInstallUpdate}
+                  disabled={installingUpdate || checkingUpdate}
+                  className="h-[38px] w-full text-[12px]"
+                >
+                  <Icon
+                    name={installingUpdate ? 'refresh' : 'download'}
+                    size={14}
+                    className={installingUpdate ? 'animate-spin' : undefined}
+                  />
+                  <Text>
+                    {installingUpdate
+                      ? t('settings.updates.installing')
+                      : t('settings.updates.installNow', {
+                          version: updateResult.latestVersion ?? '',
+                        })}
+                  </Text>
+                </Button>
+              )}
+              <Row className="gap-[8px]">
+                <Button
+                  variant="outline"
+                  onClick={handleCheckUpdate}
+                  disabled={checkingUpdate || installingUpdate}
+                  className="h-[38px] flex-1 text-[12px]"
+                >
+                  <Icon
+                    name="refresh"
+                    size={14}
+                    className={checkingUpdate ? 'animate-spin' : undefined}
+                  />
+                  <Text>
+                    {checkingUpdate
+                      ? t('settings.updates.checking')
+                      : t('settings.updates.checkNow')}
+                  </Text>
+                </Button>
+                {updateResult?.releaseUrl && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleOpenReleaseNotes(updateResult.releaseUrl!)}
+                    className="h-[38px] px-[10px] text-[11px] font-semibold text-[#5B3FD9] hover:bg-[#F1EEFF] dark:text-[#A896FF] dark:hover:bg-[#2A234E]"
+                  >
+                    <Text>{t('settings.updates.releaseNotes')}</Text>
+                    <Icon name="arrow-up-right" size={13} />
+                  </Button>
+                )}
+              </Row>
+            </Stack>
           </Card>
 
           <Card className="flex-1 gap-[14px] p-[20px] md:col-span-2 xl:col-span-1">

@@ -4,6 +4,7 @@ export interface AppSettings {
   launchOnStartup: boolean;
   notificationsEnabled: boolean;
   silentMode: boolean;
+  autoUpdate: boolean;
   language: 'id' | 'en';
   theme: 'light' | 'dark' | 'system';
   activeProfileId: string;
@@ -33,6 +34,21 @@ export interface UpdateCheckResult {
   status: string;
   currentVersion: string;
   latestVersion: string | null;
+  releaseUrl?: string | null;
+  releaseNotes?: string | null;
+  downloadUrl?: string | null;
+  assetName?: string | null;
+  sha256Url?: string | null;
+  expectedSha256?: string | null;
+  publishedAt?: string | null;
+  message: string;
+}
+
+export interface UpdateInstallResult {
+  assetName: string;
+  filePath: string;
+  sha256: string;
+  launched: boolean;
   message: string;
 }
 
@@ -256,6 +272,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   launchOnStartup: true,
   notificationsEnabled: true,
   silentMode: false,
+  autoUpdate: true,
   language: 'id',
   theme: 'light',
   activeProfileId: 'personal',
@@ -348,8 +365,8 @@ let browserSystemMode: SystemModeConfig = {
 };
 
 const VISUAL_FIXTURE_BROWSERS: BrowserEntry[] = [
-  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.1.2', nativeHostRegistered: true },
-  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.1.2', nativeHostRegistered: true },
+  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true },
+  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true },
   { id: 'edge', name: 'Edge', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
   { id: 'brave', name: 'Brave', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
 ];
@@ -576,7 +593,7 @@ export const ipc = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        version: '1.1.2',
+        version: '1.2.0',
         osArch: 'windows x86_64',
         dataDir: '%LOCALAPPDATA%\\OmniBlock',
         logDir: '%LOCALAPPDATA%\\OmniBlock\\logs',
@@ -605,13 +622,37 @@ export const ipc = {
   async checkUpdate(): Promise<UpdateCheckResult> {
     if (!isTauriRuntime()) {
       return {
-        status: 'disabled',
-        currentVersion: '1.1.2',
-        latestVersion: null,
-        message: 'Server pembaruan belum dikonfigurasi pada build ini.',
+        status: 'up_to_date',
+        currentVersion: '1.2.0',
+        latestVersion: '1.2.0',
+        releaseUrl: 'https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0',
+        message: 'Anda memakai versi terbaru (v1.2.0).',
       };
     }
     return invoke<UpdateCheckResult>('check_update');
+  },
+
+  async downloadAndInstallUpdate(payload: {
+    downloadUrl: string;
+    assetName: string;
+    expectedSha256?: string | null;
+    silent?: boolean;
+  }): Promise<UpdateInstallResult> {
+    if (!isTauriRuntime()) {
+      return {
+        assetName: payload.assetName,
+        filePath: `%LOCALAPPDATA%\\OmniBlock\\updates\\${payload.assetName}`,
+        sha256: payload.expectedSha256 ?? 'preview',
+        launched: true,
+        message: 'Simulasi pembaruan berhasil pada mode pratinjau.',
+      };
+    }
+    return invoke<UpdateInstallResult>('download_and_install_update', {
+      downloadUrl: payload.downloadUrl,
+      assetName: payload.assetName,
+      expectedSha256: payload.expectedSha256 ?? null,
+      silent: payload.silent ?? true,
+    });
   },
 
   async exportDiagnostics(): Promise<string> {
@@ -918,7 +959,7 @@ export const ipc = {
     if (!isTauriRuntime()) {
       browserListState = browserListState.map((b) =>
         b.id === id
-          ? { ...b, extensionInstalled: true, extensionVersion: '1.1.2', nativeHostRegistered: true }
+          ? { ...b, extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true }
           : b,
       );
       const browser = browserListState.find((b) => b.id === id) ?? browserListState[0]!;

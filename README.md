@@ -6,7 +6,7 @@
   <p><strong>System-wide Ad, Tracker & Malware Blocker for Windows 10/11 — with MV3 Browser Companion Extension</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.2"><img src="docs/badges/release.svg" alt="Release v1.1.2" height="30" /></a>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0"><img src="docs/badges/release.svg" alt="Release v1.2.0" height="30" /></a>
     <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
     <img src="docs/badges/privacy.svg" alt="Zero Telemetry" height="30" />
     <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
@@ -25,14 +25,14 @@
 
 ## Overview
 
-**OmniBlock v1.1.2** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, per-app traffic attribution, multi-profile management, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
+**OmniBlock v1.2.0** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, per-app traffic attribution, multi-profile management, built-in SHA-256 verified **auto-update**, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
 
 ---
 
 ## Download
 
-- **Latest Release:** [`OmniBlock_1.1.2_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.1.2) (Windows 10/11 64-bit, NSIS Installer)
-- **Checksums:** Included as `OmniBlock_1.1.2_x64-setup.exe.sha256` in the release assets.
+- **Latest Release:** [`OmniBlock_1.2.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0) (Windows 10/11 64-bit, NSIS Installer)
+- **Checksums:** Included as `OmniBlock_1.2.0_x64-setup.exe.sha256` in the release assets.
 - **Changelog:** See [`CHANGELOG.md`](CHANGELOG.md) for full release notes.
 - **Browser Extension:** Bundled automatically in `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (and `firefox`). Load via Developer Mode (*Load unpacked*) from `chrome://extensions`.
 
@@ -61,7 +61,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 | ![Statistics](docs/screenshots/stats.png) | ![Help](docs/screenshots/help.png) |
 
 ### Settings (Light & Dark Themes)
-| Settings — Light Mode (`Version 1.1.2`) | Settings — Dark Mode (`Version 1.1.2`) |
+| Settings — Light Mode (`Version 1.2.0`) | Settings — Dark Mode (`Version 1.2.0`) |
 | :---: | :---: |
 | ![Settings Light](docs/screenshots/settings-light.png) | ![Settings Dark](docs/screenshots/settings-dark.png) |
 
@@ -90,15 +90,16 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
   - **Local Image Upload:** Pick PNG, JPG, WebP, GIF, or SVG — automatically cropped & compressed to `256×256` locally.
 - **Command Palette (`Ctrl+K`):** Search pages, installed apps, top blocked domains, filter lists, settings, and help topics instantaneously.
 - **Bilingual & Multi-Theme UI:** Instant switch between English & Bahasa Indonesia, and `Light` / `Dark` / `System` modes.
+- **Built-in Auto-Update (GitHub Releases + SHA-256):** Automatically checks for newer releases on startup (toggleable in **Settings → Updates & Appearance**), notifies in-app, downloads the installer over HTTPS, verifies its SHA-256 checksum against the release `.sha256` asset before launching, and restarts safely.
 - **Safety & Recovery:** Per-install Root CA (`rcgen`) with Windows DPAPI-encrypted private key, built-in bypasses for banking/government/healthcare, `safety snapshot` + `active.lock` automatic recovery after crashes, and full cleanup on uninstall.
 
 ### Browser Companion Extension (Manifest V3)
 - **Native Messaging Sync (< 1 MiB budget):** Syncs prioritized DNR rules, auth allowlists, user exceptions, cosmetic rules, and pause state seamlessly with the desktop app while staying strictly inside Chrome's 1 MiB native messaging limit.
-- **Static + Dynamic DNR Protection:** Ships with a built-in static baseline ruleset (`108` rules) so blocking works even in standalone mode when the desktop app is closed.
+- **Static + Dynamic DNR Protection:** Ships with a built-in static baseline ruleset (`109` rules) so blocking works even in standalone mode when the desktop app is closed.
 - **Built-in Absolute Enable Right Click & Copy:** Automatically enabled alongside adblock — removes `user-select: none`, clears inline `oncontextmenu`/`oncopy`/`onselectstart`/`ondragstart` locks, and keeps text selection/context menus working (while safely preserving inputs, code editors, auth/SSO pages, Google Docs, Figma, and Notion).
 - **Auto Bypass Adblock Detector:** Automatically enabled by default (`adblock_bypass.js`) — removes anti-adblock overlays & walls (`#abDetectorModal`, `.fc-ab-root`, `#arlinablock`, `#uBO-wall`, etc.), clears scroll locks (`body--no-scroll`, `tp-modal-open`, `swal2-shown`), and bypasses both English & Indonesian detection prompts safely without touching auth/SSO pages.
-- **YouTube & Meta Ad Blocking:** Dedicated `MAIN` world scripts (`yt_adblock.js`, `meta_adblock.js`) plus toggles for hiding Shorts, end cards, and restoring normal YouTube video title typography (`Roboto`).
-- **Popup & Redirect Shield:** Blocks popunders and click-jacking tabs.
+- **YouTube & Meta Ad Blocking:** Dedicated `MAIN` world scripts (`yt_adblock.js`, `meta_adblock.js`) that block watch & Shorts ads, hide product/shopping stickers, prevent anti-interrupt buffering & `muteOnStart`, toggle Shorts/end cards, and restore normal YouTube video title typography (`Roboto`).
+- **Intent-Aware Popup & Reverse-Popunder Shield:** Blocks cross-origin popunders, transparent video overlays, and click-hijacking redirects (Navigation API, `Location.assign`/`replace`, synthetic `<a>.click()`) while preserving same-origin navigation and legitimate viewer opens on trusted file/media hosts (e.g., MEGA, Google Drive, MediaFire).
 - **Cookie Banner Hiding & URL Tracking Cleaner:** Auto-hides common GDPR/CMP banners and strips `utm_*`, `fbclid`, `gclid`, `igshid`, `si`, and more.
 - **Element Picker & Quick Zapper:** Right-click or click from the popup to permanently hide or temporarily zap page elements.
 - **Per-Site Whitelist, Global Pause, Tab Block Log & Backup:** Full JSON export/import of extension preferences, rules, and whitelist.
@@ -107,7 +108,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 
 ## Comparison with Competitors
 
-| Feature | **OmniBlock v1.1.2** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| Feature | **OmniBlock v1.2.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **System-wide Windows app blocking** | ✅ Yes | ❌ Browser only | ✅ Yes | ❌ Browser only | ❌ Browser only | ⚠️ DNS only |
 | **MV3 Browser Companion Extension** | ✅ Included | ✅ MV2/Lite | ✅ Optional | ✅ Built-in | ✅ Yes | ❌ No |
@@ -183,7 +184,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 - `tabs`, `contextMenus`, `alarms`
 - `MAIN` world content scripts: `popup_shield.js`, `popup_blocker.js`, `adblock_bypass.js`, `enable_right_click.js`, `yt_adblock.js`, `meta_adblock.js`
 - Isolated content scripts: `content.js`, `element_picker.js`
-- Static baseline ruleset: `rules/baseline.json` (`108` rules) + Web Accessible Resources (`war/*`)
+- Static baseline ruleset: `rules/baseline.json` (`109` rules) + Web Accessible Resources (`war/*`)
 
 ### Testing & Tooling
 - `vitest` / `@testing-library/react` / `@testing-library/jest-dom`
@@ -248,7 +249,7 @@ pnpm tauri build
 │   └── firefox/        # Firefox MV3 extension
 ├── src-tauri/
 │   ├── capabilities/   # Minimal Tauri permission capabilities
-│   ├── migrations/     # SQLite schema migrations (V1–V12)
+│   ├── migrations/     # SQLite schema migrations (V1–V13)
 │   ├── resources/      # Bundled extension & uAssets resources
 │   └── src/            # Rust engine, DNS/proxy/WinDivert, browsers, profiles, stats, tray, safety
 └── docs/screenshots/   # App screenshots for documentation

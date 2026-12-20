@@ -15,6 +15,10 @@
   var AD_OR_POP_RE =
     /(?:\/0ads\/|\/img\/ads\/|\/banner\/get|popunder|popads|popcash|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|juicyads|magsrv|realsrv|tsyndicate|onclickalgo|onclickperformance|admaven|adcash|adskeeper|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|jackpot|togel|judol|casino|kasino|rungkad|keluaran|\bjudi\d*\b|\bslot\d*\b|\btoto\d*\b|\bscatter\b|\bbandar\b|\bwithdraw\b|\bdepo(?:sit)?\b|[a-z]{3,}(?:77|777|88|888|89|99|138|168|188|288|303|365|4d)\b|klik\.fun|goratu\.site|akseskaiko\.cam|kegz\.site|menujupenta\.site|injd\.site|orangarab\.fun|edmondgroovy\.com|goid\.space|terbangrusia\.site|bergurukecina\.fun|loanbixby\.com|leotardbossage\.com|shrinkearn\.com)/i;
 
+  // Pola path/query smartlink rotating (Adsterra, Monetag, PropellerAds, 1xBet/1xLite mirrors, dll.)
+  var SMARTLINK_RE =
+    /(?:\/4\/[0-9a-f]{24,40}(?:\/|$|\?)|\/[a-z]\/\d{2,5}\/[A-Za-z0-9_-]{50,}|\b1x(?:bet|lite|win|slot)\b|\bnewpb\[\]|\/(?:afu|popunder|smartlink)\.php\b)/i;
+
   var CLOAKED_REDIRECT_RE =
     /(?:\/(?:go|out|away|visit|redirect|redir|track|click|ads?|sponsor|promo|ref|aff)\b|[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:))/i;
 
@@ -22,7 +26,7 @@
     /(?:^|\.)(?:accounts\.google\.com|google\.(?:com|co\.[a-z]{2})|drive\.google\.com|docs\.google\.com|youtube\.com|youtu\.be|github\.com|gitlab\.com|bitbucket\.org|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|twitter\.com|x\.com|microsoftonline\.com|login\.live\.com|appleid\.apple\.com|facebook\.com|paypal\.com|stripe\.com|checkout\.stripe\.com|midtrans\.com|xendit\.co|doku\.com|challenges\.cloudflare\.com)$/i;
 
   var SAFE_DOWNLOAD_HOST_RE =
-    /(?:^|\.)(?:drive\.google\.com|docs\.google\.com|mediafire\.com|mega\.(?:nz|co\.nz)|gofile\.io|pixeldrain\.com|terabox\.com|1024terabox\.com|teraboxapp\.com|dropbox\.com|onedrive\.live\.com|1drv\.ms|box\.com|sourceforge\.net|archive\.org|1fichier\.com|buzzheavier\.com|workupload\.com|krakenfiles\.com|send\.cm|catbox\.moe|github\.com|gitlab\.com|bitbucket\.org|huggingface\.co|raw\.githubusercontent\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)$/i;
+    /(?:^|\.)(?:drive\.google\.com|docs\.google\.com|mediafire\.com|mega\.(?:nz|co\.nz|io)|gofile\.io|pixeldrain\.com|terabox\.com|1024terabox\.com|teraboxapp\.com|dropbox\.com|onedrive\.live\.com|1drv\.ms|box\.com|sourceforge\.net|archive\.org|1fichier\.com|buzzheavier\.com|workupload\.com|krakenfiles\.com|send\.cm|catbox\.moe|github\.com|gitlab\.com|bitbucket\.org|huggingface\.co|raw\.githubusercontent\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)$/i;
 
   var PLAY_CONTROL_RE =
     /\b(?:play|putar|vjs-big-play|jw-icon-display|jw-display-icon|plyr__control|ytp-play|play-btn|btn-play|play-button|playbutton)\b/i;
@@ -36,6 +40,80 @@
 
   var GESTURE_TTL_MS = 1800;
   var LINK_TTL_MS = 1200;
+  var REVERSE_POP_TTL_MS = 2500;
+
+  // Melacak pembukaan tab baru yang sah agar redirect balik tab utama (reverse popunder) dapat diblokir
+  var lastAllowedOpen = {
+    ts: 0,
+    href: '',
+    origin: '',
+  };
+
+  function recordAllowedOpen(rawUrl) {
+    var p = parseUrl(rawUrl);
+    if (!p) return;
+    lastAllowedOpen = {
+      ts: Date.now(),
+      href: p.href,
+      origin: p.origin,
+    };
+  }
+
+  function isReversePopunderWindow() {
+    return lastAllowedOpen.ts > 0 && Date.now() - lastAllowedOpen.ts <= REVERSE_POP_TTL_MS;
+  }
+
+  // Deteksi redirect tab utama (same-tab) yang membajak klik atau mengeksekusi reverse popunder
+  function shouldBlockSameTabRedirect(rawUrl, options) {
+    options = options || {};
+    var trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return false;
+    var parsed = parseUrl(trimmed);
+    if (!parsed) return false;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    // Jangan ganggu navigasi same-origin (hindari false positive pada rute lokal seperti /deposit atau /slots)
+    if (isSameOrigin(parsed)) return false;
+    if (AD_OR_POP_RE.test(parsed.href) || SMARTLINK_RE.test(parsed.href)) return true;
+    if (isSafeAuthPay(parsed) || isSafeDownloadHost(parsed)) return false;
+
+    // 1. Reverse popunder: tab baru sah baru saja dibuka (< 2,5 detik), lalu tab utama
+    //    dialihkan ke domain pihak ketiga lain yang tidak berhubungan.
+    if (
+      !options.isDirectAnchorMatch &&
+      isReversePopunderWindow() &&
+      parsed.origin !== lastAllowedOpen.origin &&
+      parsed.href !== lastAllowedOpen.href
+    ) {
+      return true;
+    }
+
+    // 2. Bait-and-switch click hijack: user mengklik link <a href="X">, tetapi skrip mengalihkan
+    //    tab utama ke domain pihak ketiga lain Y (bukan origin X dan bukan same-origin).
+    if (
+      !options.isDirectAnchorMatch &&
+      isGestureFresh(GESTURE_TTL_MS) &&
+      currentGesture.intent === 'DOWNLOAD_OR_ACTION' &&
+      currentGesture.href
+    ) {
+      var clickedParsed = parseUrl(currentGesture.href);
+      if (clickedParsed && clickedParsed.origin !== parsed.origin && parsed.href !== currentGesture.href) {
+        return true;
+      }
+    }
+
+    // 3. Redirect lintas origin langsung dari skrip saat user mengklik ruang kosong, tombol Play, atau overlay trap
+    if (
+      options.fromScript &&
+      isGestureFresh(GESTURE_TTL_MS) &&
+      (currentGesture.intent === 'PLAY_MEDIA' ||
+        currentGesture.intent === 'TEXT_OR_EMPTY' ||
+        currentGesture.blockedOverlay)
+    ) {
+      return true;
+    }
+
+    return false;
+  }
 
   // Intent state for the most recent trusted user gesture
   // intent: 'NONE' | 'TEXT_OR_EMPTY' | 'PLAY_MEDIA' | 'DOWNLOAD_OR_ACTION'
@@ -311,7 +389,9 @@
     }
     var parsed = parseUrl(a.href || rawHref);
     if (!parsed) return { intent: 'TEXT_OR_EMPTY', href: '', isDownload: false };
-    if (AD_OR_POP_RE.test(parsed.href)) return { intent: 'BLOCK_AD', href: parsed.href, isDownload: false };
+    if (!isSameOrigin(parsed) && (AD_OR_POP_RE.test(parsed.href) || SMARTLINK_RE.test(parsed.href))) {
+      return { intent: 'BLOCK_AD', href: parsed.href, isDownload: false };
+    }
     if (a.hasAttribute('download') || /^(?:blob:|data:)/i.test(parsed.href)) {
       return { intent: 'DOWNLOAD_OR_ACTION', href: parsed.href, isDownload: true };
     }
@@ -344,8 +424,14 @@
       return { intent: 'BLOCK_OVERLAY_LINK', href: parsed.href, isDownload: false };
     }
     if (visible) {
-      if (isPlayerOrPlayControl(a) && !isSafeDownloadHost(parsed) && !isSafeAuthPay(parsed)) {
-        // Explicit link wrapping player control: treat as play media unless clearly a download/action URL
+      var insideVideoPlayer = Boolean(
+        a.querySelector('video, audio') ||
+          a.closest(
+            '#player, .player, .video-player, .video-js, .jwplayer, .plyr, [class*="player-wrap" i], [class*="video-container" i]',
+          ),
+      );
+      if (insideVideoPlayer && isPlayerOrPlayControl(a) && !isSafeDownloadHost(parsed) && !isSafeAuthPay(parsed)) {
+        // Link yang membungkus kontrol video player: anggap PLAY_MEDIA kecuali jelas tombol download/action
         if (ACTION_BUTTON_RE.test(getElSignature(a))) {
           return { intent: 'DOWNLOAD_OR_ACTION', href: parsed.href, isDownload: false };
         }
@@ -402,7 +488,7 @@
 
     var parsed = parseUrl(trimmed);
     if (!parsed) return false;
-    if (AD_OR_POP_RE.test(parsed.href)) return false;
+    if (!isSameOrigin(parsed) && (AD_OR_POP_RE.test(parsed.href) || SMARTLINK_RE.test(parsed.href))) return false;
 
     // download/blob/data selalu diizinkan jika tidak diblokir AD_OR_POP_RE
     if (options.isDownloadAttr || /^(?:blob:|data:)/i.test(parsed.href)) return true;
@@ -410,12 +496,26 @@
     // Tidak ada interaksi manusia segar -> BLOKIR semua popup otomatis
     if (!isGestureFresh(GESTURE_TTL_MS)) return false;
 
-    // Klik teks kosong / tombol Play / overlay trap -> BLOKIR popup agar interaksi tidak dibajak!
-    if (
-      currentGesture.intent !== 'DOWNLOAD_OR_ACTION' ||
-      currentGesture.blockedOverlay ||
-      currentGesture.consumed
-    ) {
+    // Klik teks kosong / overlay trap -> BLOKIR popup agar interaksi tidak dibajak!
+    if (currentGesture.blockedOverlay || currentGesture.consumed) {
+      return false;
+    }
+
+    // Khusus tombol Play pada host media/file resmi same-origin (mis. MEGA /embed/ -> /file/):
+    // izinkan 1x pembukaan halaman viewer miliknya sendiri jika bukan redirect/iklan.
+    if (currentGesture.intent === 'PLAY_MEDIA') {
+      if (
+        isSameOrigin(parsed) &&
+        (isSafeDownloadHost(parsed) || isSafeAuthPay(parsed)) &&
+        !CLOAKED_REDIRECT_RE.test(parsed.pathname + parsed.search)
+      ) {
+        currentGesture.consumed = true;
+        return true;
+      }
+      return false;
+    }
+
+    if (currentGesture.intent !== 'DOWNLOAD_OR_ACTION') {
       return false;
     }
 
@@ -625,6 +725,13 @@
         blockedOverlay: false,
         form: info.form || currentGesture.form || null,
       };
+      // Catat jika user mengklik <a target="_blank"> sah secara native agar redirect balik tab utama ikut tertahan
+      if (info.intent === 'DOWNLOAD_OR_ACTION' && info.href) {
+        var clickedAnchor = ev.target.closest('a[href]');
+        if (clickedAnchor && String(clickedAnchor.target || '').toLowerCase() === '_blank') {
+          recordAllowedOpen(info.href);
+        }
+      }
     }
   }
 
@@ -670,7 +777,11 @@
       if (!shouldAllowPopup(url, {})) {
         return makeMockWindow(url);
       }
-      return nativeOpen(url, name, specs);
+      var opened = nativeOpen(url, name, specs);
+      if (opened) {
+        recordAllowedOpen(url);
+      }
+      return opened;
     };
     try {
       Object.defineProperty(window, 'open', {
@@ -708,8 +819,14 @@
           if (rect.width === 0 && rect.height === 0) isDetachedOrHidden = true;
         }
         var targetBlank = String(this.target || '').toLowerCase() === '_blank';
-        if ((targetBlank || isDetachedOrHidden) && !shouldAllowPopup(href, { isDownloadAttr: isDownloadAttr })) {
-          reportBlocked('popup', href || 'synthetic-anchor');
+        if (targetBlank || isDetachedOrHidden) {
+          if (!shouldAllowPopup(href, { isDownloadAttr: isDownloadAttr })) {
+            reportBlocked('popup', href || 'synthetic-anchor');
+            return;
+          }
+          recordAllowedOpen(href);
+        } else if (href && shouldBlockSameTabRedirect(href, { fromScript: true })) {
+          reportBlocked('popup', href);
           return;
         }
         if (href && AD_OR_POP_RE.test(href)) {
@@ -738,19 +855,22 @@
             reportBlocked('popup', action || 'form-submit-popup');
             return;
           }
+        } else if (shouldBlockSameTabRedirect(String(this.action || ''), { fromScript: true })) {
+          reportBlocked('popup', this.action || 'form-hijack-redirect');
+          return;
         }
       } catch (_) {}
       return nativeFormSubmit.apply(this, arguments);
     };
   }
 
-  // Blokir redirect halaman langsung menuju domain iklan/judol/popunder eksplisit via Location.prototype
+  // Blokir redirect halaman utama (reverse popunder, smartlink, click hijack) via Location.prototype
   try {
     var origAssign = Location.prototype.assign;
     var origReplace = Location.prototype.replace;
     if (typeof origAssign === 'function') {
       Location.prototype.assign = function (u) {
-        if (!isPaused() && AD_OR_POP_RE.test(String(u || ''))) {
+        if (!isPaused() && shouldBlockSameTabRedirect(u, { fromScript: true })) {
           reportBlocked('popup', u);
           return;
         }
@@ -759,12 +879,51 @@
     }
     if (typeof origReplace === 'function') {
       Location.prototype.replace = function (u) {
-        if (!isPaused() && AD_OR_POP_RE.test(String(u || ''))) {
+        if (!isPaused() && shouldBlockSameTabRedirect(u, { fromScript: true })) {
           reportBlocked('popup', u);
           return;
         }
         return origReplace.call(this, u);
       };
+    }
+  } catch (_) {}
+
+  // Blokir juga assignment langsung `window.location.href = smartlink` & `window.location = smartlink`
+  // menggunakan Navigation API (Chromium 102+), karena Location.prototype.href tidak bisa di-override.
+  try {
+    if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+      window.navigation.addEventListener('navigate', function (ev) {
+        if (isPaused() || !ev || !ev.cancelable) return;
+        if (ev.hashChange || ev.downloadRequest !== null) return;
+        if (ev.navigationType === 'reload' || ev.navigationType === 'traverse') return;
+        var destUrl = ev.destination && ev.destination.url ? String(ev.destination.url) : '';
+        if (!destUrl) return;
+        var srcEl = ev.sourceElement || null;
+        var directAnchorMatch = false;
+        if (srcEl && srcEl.tagName === 'A' && srcEl.href) {
+          var destParsed = parseUrl(destUrl);
+          var srcParsed = parseUrl(srcEl.href);
+          if (
+            destParsed &&
+            srcParsed &&
+            destParsed.href === srcParsed.href &&
+            currentGesture.href &&
+            currentGesture.href === srcParsed.href
+          ) {
+            directAnchorMatch = true;
+          }
+        }
+        var fromScript = !srcEl;
+        if (
+          shouldBlockSameTabRedirect(destUrl, {
+            fromScript: fromScript,
+            isDirectAnchorMatch: directAnchorMatch,
+          })
+        ) {
+          ev.preventDefault();
+          reportBlocked('popup', destUrl);
+        }
+      });
     }
   } catch (_) {}
 

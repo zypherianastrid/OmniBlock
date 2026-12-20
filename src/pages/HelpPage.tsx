@@ -46,7 +46,7 @@ export function HelpPage() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const appInfo = useSettingsStore((s) => s.appInfo);
-  const version = appInfo?.version ?? '1.1.2';
+  const version = appInfo?.version ?? '1.2.0';
 
   const [query, setQuery] = React.useState(() => searchParams.get('q') ?? '');
   const [activeTopic, setActiveTopic] = React.useState<HelpTopicArticle | null>(() => {

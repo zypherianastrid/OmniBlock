@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { MotionConfig } from 'motion/react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { listen } from '@tauri-apps/api/event';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import { Shell } from '@/app/Shell';
@@ -19,7 +19,7 @@ import { useProtectionStore } from '@/features/protection/store';
 import { useAppsStore } from '@/features/apps/store';
 import { useStatsStore } from '@/features/stats/store';
 import { useFiltersStore } from '@/features/filters/store';
-import { isTauriRuntime } from '@/lib/ipc';
+import { isTauriRuntime, type UpdateCheckResult } from '@/lib/ipc';
 
 function useGlobalRealtimeSync() {
   React.useEffect(() => {
@@ -70,6 +70,17 @@ function useGlobalRealtimeSync() {
         if (!disposed) {
           void useFiltersStore.getState().refreshLists();
           scheduleSync();
+        }
+      }).then((fn) => {
+        if (disposed) fn();
+        else unlisteners.push(fn);
+      });
+      void listen<UpdateCheckResult>('omniblock://update-available', (event) => {
+        if (!disposed && event.payload) {
+          useSettingsStore.getState().setUpdateResult(event.payload);
+          if (event.payload.latestVersion) {
+            toast.info(`OmniBlock v${event.payload.latestVersion} tersedia`);
+          }
         }
       }).then((fn) => {
         if (disposed) fn();

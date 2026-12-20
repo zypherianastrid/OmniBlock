@@ -391,8 +391,8 @@ fn detect_extension_installed(browser_id: &str) -> (bool, Option<String>) {
                 let pref_path = user_data.join(profile).join(pref_name);
                 if let Ok(raw) = std::fs::read_to_string(&pref_path) {
                     if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
-                        if let Some(ext) = json
-                            .pointer(&format!("/extensions/settings/{CHROMIUM_EXT_ID}"))
+                        if let Some(ext) =
+                            json.pointer(&format!("/extensions/settings/{CHROMIUM_EXT_ID}"))
                         {
                             let ext_path = ext.get("path").and_then(|v| v.as_str()).unwrap_or("");
                             let valid_path = !ext_path.is_empty() && Path::new(ext_path).exists();
@@ -906,16 +906,12 @@ pub fn build_native_sync_response(
 
     if let Ok(mut encoded_len) = serde_json::to_vec(&payload).map(|v| v.len()) {
         if encoded_len > SAFE_NATIVE_MSG_BYTES {
-            let mut rules = payload["dnrRules"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default();
+            let mut rules = payload["dnrRules"].as_array().cloned().unwrap_or_default();
             // Pangkas secara bertahap dengan tetap memprioritaskan aturan allow/auth/exception & kustom di awal
             while encoded_len > SAFE_NATIVE_MSG_BYTES && !rules.is_empty() {
                 let target_len = if rules.len() > 512 {
-                    let excess_ratio =
-                        (encoded_len.saturating_sub(SAFE_NATIVE_MSG_BYTES)) as f64
-                            / encoded_len.max(1) as f64;
+                    let excess_ratio = (encoded_len.saturating_sub(SAFE_NATIVE_MSG_BYTES)) as f64
+                        / encoded_len.max(1) as f64;
                     let drop_count = ((rules.len() as f64 * excess_ratio).ceil() as usize)
                         .clamp(128, rules.len().saturating_sub(1));
                     rules.len().saturating_sub(drop_count)
@@ -1131,9 +1127,18 @@ fn push_dnr_or_cosmetic_line(
             return;
         }
 
-        if domain_cosmetics.len() >= 4000 {
-            return;
-        }
+        let is_priority_domain = |dom: &str| {
+            matches!(
+                dom,
+                "youtube.com"
+                    | "m.youtube.com"
+                    | "music.youtube.com"
+                    | "google.com"
+                    | "google.co.id"
+                    | "facebook.com"
+                    | "instagram.com"
+            )
+        };
         for raw_dom in doms.split(',') {
             let d = raw_dom.trim().to_ascii_lowercase();
             if let Some(excl) = d.strip_prefix('~') {
@@ -1160,6 +1165,12 @@ fn push_dnr_or_cosmetic_line(
                 ] {
                     let expanded = prefix.strip_prefix("www.").unwrap_or(prefix);
                     let key = format!("{expanded}.{tld}");
+                    if domain_cosmetics.len() >= 4000
+                        && !domain_cosmetics.contains_key(&key)
+                        && !is_priority_domain(&key)
+                    {
+                        continue;
+                    }
                     if domain_cosmetic_exceptions
                         .get(&key)
                         .is_some_and(|excs| excs.iter().any(|s| s == sel))
@@ -1173,6 +1184,12 @@ fn push_dnr_or_cosmetic_line(
                 }
             } else if !d.contains('*') {
                 let normalized = d.strip_prefix("www.").unwrap_or(&d).to_string();
+                if domain_cosmetics.len() >= 4000
+                    && !domain_cosmetics.contains_key(&normalized)
+                    && !is_priority_domain(&normalized)
+                {
+                    continue;
+                }
                 if domain_cosmetic_exceptions
                     .get(&normalized)
                     .is_some_and(|excs| excs.iter().any(|s| s == sel))
@@ -1543,7 +1560,9 @@ mod tests {
         drop(conn);
 
         let resp = build_native_sync_response(&dir, br#"{"action":"sync"}"#).expect("sync resp");
-        let serialized_len = serde_json::to_vec(&resp).expect("serialize sync resp").len();
+        let serialized_len = serde_json::to_vec(&resp)
+            .expect("serialize sync resp")
+            .len();
         assert!(
             serialized_len < 1_048_576,
             "Native messaging sync response must fit inside Chrome 1 MiB limit, got {serialized_len}"

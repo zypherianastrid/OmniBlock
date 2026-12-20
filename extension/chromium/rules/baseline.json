@@ -106,5 +106,6 @@
   { "id": 99, "priority": 2, "action": { "type": "redirect", "redirect": { "extensionPath": "/war/noop.js" } }, "condition": { "urlFilter": "||exoclick.com^", "resourceTypes": ["script"] } },
   { "id": 100, "priority": 2, "action": { "type": "redirect", "redirect": { "extensionPath": "/war/noop.js" } }, "condition": { "urlFilter": "||juicyads.com^", "resourceTypes": ["script"] } },
   { "id": 101, "priority": 2, "action": { "type": "redirect", "redirect": { "extensionPath": "/war/noop.js" } }, "condition": { "urlFilter": "||magsrv.com^", "resourceTypes": ["script"] } },
-  { "id": 102, "priority": 2, "action": { "type": "redirect", "redirect": { "extensionPath": "/war/noop.js" } }, "condition": { "urlFilter": "||realsrv.com^", "resourceTypes": ["script"] } }
+  { "id": 102, "priority": 2, "action": { "type": "redirect", "redirect": { "extensionPath": "/war/noop.js" } }, "condition": { "urlFilter": "||realsrv.com^", "resourceTypes": ["script"] } },
+  { "id": 109, "priority": 2, "action": { "type": "block" }, "condition": { "regexFilter": "\\.googlevideo\\.com\\/videoplayback\\?expire=(?:[02-9]\\d+|1[1-68-9]\\d+|17[1-7]\\d+)&", "initiatorDomains": ["www.youtube.com"], "domainType": "thirdParty", "requestMethods": ["get"], "resourceTypes": ["xmlhttprequest"] } }
 ]

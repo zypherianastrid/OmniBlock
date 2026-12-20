@@ -48,6 +48,10 @@ use crate::stats::{
     YearlyStats,
 };
 use crate::tray::{set_tray_visible, update_tray_protection_tooltip};
+use crate::updater::{
+    check_for_updates, download_and_verify_installer, launch_installer, resolve_update_api_url,
+    UpdateCheckResult, UpdateInstallResult,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -57,15 +61,6 @@ pub struct AppInfo {
     pub data_dir: String,
     pub log_dir: String,
     pub active_profile: Profile,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateCheckResult {
-    pub status: String,
-    pub current_version: String,
-    pub latest_version: Option<String>,
-    pub message: String,
 }
 
 #[derive(Debug, Clone)]
@@ -193,13 +188,54 @@ pub fn test_notification(
 #[tauri::command]
 #[specta::specta]
 pub async fn check_update() -> Result<UpdateCheckResult, OmniBlockError> {
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    Ok(UpdateCheckResult {
-        status: "disabled".to_string(),
-        current_version: current,
-        latest_version: None,
-        message: "Server pembaruan belum dikonfigurasi pada build ini.".to_string(),
-    })
+    let current = env!("CARGO_PKG_VERSION");
+    let api_url = resolve_update_api_url();
+    Ok(check_for_updates(&api_url, current).await)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn download_and_install_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    download_url: String,
+    asset_name: String,
+    expected_sha256: Option<String>,
+    silent: Option<bool>,
+) -> Result<UpdateInstallResult, OmniBlockError> {
+    let current = env!("CARGO_PKG_VERSION");
+    let updates_dir = state.data_dir.join("updates");
+    let (file_path, actual_sha256) = download_and_verify_installer(
+        &download_url,
+        &asset_name,
+        expected_sha256.as_deref(),
+        &updates_dir,
+        current,
+    )
+    .await?;
+
+    let is_silent = silent.unwrap_or(true);
+    launch_installer(&file_path, is_silent)?;
+
+    // Bersihkan lock & proxy sementara sebelum aplikasi ditutup untuk diganti versi baru.
+    let _ = restore_and_clear_lock(&state.data_dir);
+    let _ = clear_stale_loopback_proxy();
+
+    let result = UpdateInstallResult {
+        asset_name,
+        file_path: file_path.display().to_string(),
+        sha256: actual_sha256,
+        launched: true,
+        message: "Installer pembaruan telah diverifikasi dan dijalankan.".to_string(),
+    };
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        handle.exit(0);
+    });
+
+    Ok(result)
 }
 
 #[tauri::command]

@@ -25,7 +25,7 @@ describe('SettingsPage & HelpPage', () => {
       saving: false,
       checkingUpdate: false,
       appInfo: {
-        version: '1.1.2',
+        version: '1.2.0',
         osArch: 'windows x86_64',
         dataDir: 'C:\\Test',
         logDir: 'C:\\Test\\logs',

@@ -6,6 +6,7 @@ import {
   type AppInfo,
   type AppSettings,
   type UpdateCheckResult,
+  type UpdateInstallResult,
 } from '@/lib/ipc';
 
 interface SettingsState {
@@ -15,6 +16,7 @@ interface SettingsState {
   loading: boolean;
   saving: boolean;
   checkingUpdate: boolean;
+  installingUpdate: boolean;
   updateResult: UpdateCheckResult | null;
   error: string | null;
   init: () => Promise<void>;
@@ -22,6 +24,8 @@ interface SettingsState {
   saveDraft: () => Promise<AppSettings>;
   resetAll: () => Promise<AppSettings>;
   checkUpdate: () => Promise<UpdateCheckResult>;
+  installUpdate: (res: UpdateCheckResult, silent?: boolean) => Promise<UpdateInstallResult>;
+  setUpdateResult: (res: UpdateCheckResult | null) => void;
 }
 
 export function applyTheme(theme: AppSettings['theme']) {
@@ -41,6 +45,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   loading: true,
   saving: false,
   checkingUpdate: false,
+  installingUpdate: false,
   updateResult: null,
   error: null,
 
@@ -108,5 +113,29 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ checkingUpdate: false });
       throw err;
     }
+  },
+
+  async installUpdate(res, silent = true) {
+    if (!res.downloadUrl || !res.assetName) {
+      throw new Error('URL installer pembaruan tidak tersedia.');
+    }
+    set({ installingUpdate: true });
+    try {
+      const installed = await ipc.downloadAndInstallUpdate({
+        downloadUrl: res.downloadUrl,
+        assetName: res.assetName,
+        expectedSha256: res.expectedSha256 ?? null,
+        silent,
+      });
+      set({ installingUpdate: false });
+      return installed;
+    } catch (err) {
+      set({ installingUpdate: false });
+      throw err;
+    }
+  },
+
+  setUpdateResult(res) {
+    set({ updateResult: res });
   },
 }));

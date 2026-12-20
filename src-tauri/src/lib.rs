@@ -12,6 +12,7 @@ pub mod settings;
 pub mod state;
 pub mod stats;
 pub mod tray;
+pub mod updater;
 pub mod validation;
 
 use parking_lot::{Mutex, RwLock};
@@ -20,7 +21,7 @@ use specta_typescript::{BigIntExportBehavior, Typescript};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_specta::{collect_commands, Builder};
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
@@ -28,17 +29,17 @@ use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, Env
 use crate::commands::{
     add_app_exe, add_browser_exe, add_exception_cmd, apply_protection_runtime, check_update,
     clear_notifications_cmd, clear_stats_cmd, create_profile_cmd, delete_profile_cmd,
-    export_diagnostics, export_stats_report_cmd, get_app_info, get_apps, get_browser_settings,
-    get_browsers, get_ca_status, get_custom_rules, get_dashboard_stats, get_exceptions,
-    get_filter_lists, get_notifications, get_profiles, get_protection_config, get_settings,
-    get_system_mode, get_yearly_stats, grant_app_permission_cmd, import_filter_list_file,
-    import_filter_list_url, install_browser_extension, install_ca_cert,
-    mark_notifications_read_cmd, pause_protection, remove_ca_cert, remove_exception_cmd,
-    reset_settings, restore_network_cmd, resume_protection, save_browser_settings_cmd,
-    save_custom_rules_cmd, save_protection_config_cmd, save_settings, save_system_mode_cmd,
-    scan_apps, scan_browsers, switch_profile_cmd, sync_filter_lists, test_filter_url,
-    test_notification, toggle_app_cmd, toggle_filter_list, update_all_filter_lists,
-    update_profile_cmd, validate_rules,
+    download_and_install_update, export_diagnostics, export_stats_report_cmd, get_app_info,
+    get_apps, get_browser_settings, get_browsers, get_ca_status, get_custom_rules,
+    get_dashboard_stats, get_exceptions, get_filter_lists, get_notifications, get_profiles,
+    get_protection_config, get_settings, get_system_mode, get_yearly_stats,
+    grant_app_permission_cmd, import_filter_list_file, import_filter_list_url,
+    install_browser_extension, install_ca_cert, mark_notifications_read_cmd, pause_protection,
+    remove_ca_cert, remove_exception_cmd, reset_settings, restore_network_cmd, resume_protection,
+    save_browser_settings_cmd, save_custom_rules_cmd, save_protection_config_cmd, save_settings,
+    save_system_mode_cmd, scan_apps, scan_browsers, switch_profile_cmd, sync_filter_lists,
+    test_filter_url, test_notification, toggle_app_cmd, toggle_filter_list,
+    update_all_filter_lists, update_profile_cmd, validate_rules,
 };
 use crate::db::init_db;
 use crate::engine::{rebuild_engine, FilterEngine};
@@ -73,6 +74,7 @@ pub fn run() {
         get_app_info,
         test_notification,
         check_update,
+        download_and_install_update,
         export_diagnostics,
         get_filter_lists,
         toggle_filter_list,
@@ -292,6 +294,32 @@ pub fn run() {
                     true,
                 )
                 .await;
+
+                // Cek pembaruan otomatis di latar belakang bila diaktifkan di Pengaturan.
+                let auto_update_enabled = {
+                    let conn = managed.db.lock();
+                    load_settings(&conn).map(|s| s.auto_update).unwrap_or(true)
+                };
+                if auto_update_enabled {
+                    let api_url = crate::updater::resolve_update_api_url();
+                    let update_res =
+                        crate::updater::check_for_updates(&api_url, env!("CARGO_PKG_VERSION"))
+                            .await;
+                    if update_res.status == "available" {
+                        if let Some(latest) = update_res.latest_version.as_deref() {
+                            let conn = managed.db.lock();
+                            let _ = crate::stats::push_notification(
+                                &conn,
+                                &format!("Pembaruan tersedia: v{latest}"),
+                                &format!(
+                                    "OmniBlock v{latest} siap diunduh dari tab Pengaturan."
+                                ),
+                                "info",
+                            );
+                        }
+                        let _ = startup_handle.emit("omniblock://update-available", &update_res);
+                    }
+                }
             });
 
             tracing::info!("OmniBlock {} dimulai", env!("CARGO_PKG_VERSION"));

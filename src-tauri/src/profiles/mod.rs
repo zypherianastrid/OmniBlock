@@ -125,7 +125,8 @@ pub fn update_profile(conn: &Connection, profile: &Profile) -> Result<Profile, O
         && !avatar_clean.starts_with("http://")
     {
         return Err(OmniBlockError::Validation(
-            "Format URL avatar tidak valid (gunakan https://, http://, atau gambar lokal)".to_string(),
+            "Format URL avatar tidak valid (gunakan https://, http://, atau gambar lokal)"
+                .to_string(),
         ));
     }
     let changed = conn.execute(
