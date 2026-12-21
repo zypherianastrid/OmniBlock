@@ -1,11 +1,28 @@
 // OmniBlock Adblock Detector Bypass (MAIN world — disintesis dari Adblock Detector Bypass tanpa selektor destruktif .ad/.adblock & tanpa toast)
 (function initOmniBlockDetectorBypass() {
   var _obHost = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
-  if (
-    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com|accounts\.firefox\.com|challenges\.cloudflare\.com)$/i.test(
-      _obHost,
-    )
-  ) {
+  var _obExcludedRe =
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|figma\.com|canva\.com|notion\.so|accounts\.firefox\.com|challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i;
+  function _obIsExcludedContext() {
+    if (_obHost && _obExcludedRe.test(_obHost)) return true;
+    var p = (window.location && window.location.pathname ? window.location.pathname : '').toLowerCase();
+    if (p.indexOf('/cdn-cgi/challenge-platform') === 0) return true;
+    if (!_obHost) {
+      try {
+        var ao = window.location && window.location.ancestorOrigins;
+        if (ao && ao.length) {
+          for (var i = 0; i < ao.length; i++) {
+            if (_obExcludedRe.test(new URL(ao[i]).hostname.toLowerCase())) return true;
+          }
+        }
+      } catch (_) {}
+      try {
+        if (document.referrer && _obExcludedRe.test(new URL(document.referrer).hostname.toLowerCase())) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+  if (_obIsExcludedContext()) {
     return;
   }
   if (window.__omniblockBypass) return;
@@ -114,83 +131,26 @@
     'обнаружен блокировщик рекламы'
   ];
 
-  // 0. Lacak ShadowRoot (termasuk mode 'closed' & lintas-iframe) serta umpan global standar universal
+  // 0. Lacak open ShadowRoot tanpa monkey-patch attachShadow / contentWindow / contentDocument
+  //    agar Cloudflare Turnstile & anti-bot challenge asli tidak pernah mendeteksi tampering prototype
+  //    dan tidak memicu overhead performa pada editor/canvas seperti Claude Design.
   var knownShadowRoots = typeof WeakMap === 'function' ? new WeakMap() : null;
-  var observedRoots = typeof WeakSet === 'function' ? new WeakSet() : null;
   var pendingShadowMo = null;
-  var origFnToStrShadow = Function.prototype.toString;
+  var activeObserver = null;
 
-  function patchAttachShadowOnWindow(win) {
+  function isCloudflareChallengePresent() {
     try {
-      if (!win || !knownShadowRoots || win.__obShadowPatched) return;
-      var El = win.Element;
-      if (!El || !El.prototype || typeof El.prototype.attachShadow !== 'function') return;
-      win.__obShadowPatched = true;
-      var origAttach = El.prototype.attachShadow;
-      var wrappedAttach = new win.Proxy(origAttach, {
-        apply: function (target, thisArg, args) {
-          var sr = Reflect.apply(target, thisArg, args);
-          try {
-            if (thisArg && sr) {
-              knownShadowRoots.set(thisArg, sr);
-              if (observedRoots && !observedRoots.has(sr) && typeof MutationObserver === 'function') {
-                observedRoots.add(sr);
-                var srMo = new MutationObserver(function () {
-                  if (pendingShadowMo) pendingShadowMo();
-                });
-                srMo.observe(sr, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class'] });
-              }
-              if (pendingShadowMo) pendingShadowMo();
-            }
-          } catch (_) {}
-          return sr;
-        }
-      });
-      try {
-        var origStr = origFnToStrShadow.call(origAttach);
-        if (origFnToStrShadow.call(wrappedAttach) !== origStr) {
-          Object.defineProperty(wrappedAttach, 'toString', {
-            value: function () { return origStr; },
-            configurable: true
-          });
-        }
-      } catch (_) {}
-      El.prototype.attachShadow = wrappedAttach;
-    } catch (_) {}
-  }
-
-  patchAttachShadowOnWindow(window);
-
-  try {
-    if (typeof HTMLIFrameElement === 'function' && HTMLIFrameElement.prototype) {
-      var cwDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
-      if (cwDesc && typeof cwDesc.get === 'function' && cwDesc.configurable) {
-        var origCwGet = cwDesc.get;
-        Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
-          configurable: true,
-          enumerable: cwDesc.enumerable,
-          get: function () {
-            var cw = origCwGet.call(this);
-            try { if (cw) patchAttachShadowOnWindow(cw); } catch (_) {}
-            return cw;
-          }
-        });
-      }
-      var cdDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument');
-      if (cdDesc && typeof cdDesc.get === 'function' && cdDesc.configurable) {
-        var origCdGet = cdDesc.get;
-        Object.defineProperty(HTMLIFrameElement.prototype, 'contentDocument', {
-          configurable: true,
-          enumerable: cdDesc.enumerable,
-          get: function () {
-            var cd = origCdGet.call(this);
-            try { if (cd && cd.defaultView) patchAttachShadowOnWindow(cd.defaultView); } catch (_) {}
-            return cd;
-          }
-        });
-      }
+      var p = (window.location && window.location.pathname ? window.location.pathname : '').toLowerCase();
+      if (p.indexOf('/cdn-cgi/challenge-platform') === 0) return true;
+      return Boolean(
+        document.querySelector(
+          'iframe[src*="challenges.cloudflare.com"], script[src*="challenges.cloudflare.com/turnstile"], script[src*="/cdn-cgi/challenge-platform/"], .cf-turnstile, [data-cf-turnstile], #challenge-form, #cf-please-wait'
+        )
+      );
+    } catch (_) {
+      return false;
     }
-  } catch (_) {}
+  }
 
   try {
     if (typeof window.canRunAds === 'undefined') {
@@ -235,7 +195,7 @@
     });
   } catch (_) {}
 
-  // 1. Netralkan jebakan variabel umpan & setInterval detector (pola blob.js / nobab)
+  // 1. Netralkan jebakan variabel umpan (tanpa membungkus window.setInterval agar integrity check Turnstile tetap bersih)
   try {
     if (typeof window.aipAPItag === 'undefined') {
       try {
@@ -245,38 +205,6 @@
           configurable: true
         });
       } catch (_) {}
-    }
-    var origSetInterval = window.setInterval;
-    if (typeof origSetInterval === 'function') {
-      var wrappedSetInterval = new Proxy(origSetInterval, {
-        apply: function (target, thisArg, args) {
-          if (!isPaused() && args && typeof args[0] === 'function' && args[1] >= 4000) {
-            try {
-              var src = Function.prototype.toString.call(args[0]).toLowerCase();
-              if (
-                src.indexOf('aipapitag') !== -1 ||
-                src.indexOf('adblockdetected') !== -1 ||
-                src.indexOf('babasbmsgx') !== -1 ||
-                src.indexOf('adblock-detector') !== -1
-              ) {
-                args[0] = function () {};
-              }
-            } catch (_) {}
-          }
-          return Reflect.apply(target, thisArg, args);
-        }
-      });
-      try {
-        var origToStr = origSetInterval.toString();
-        var origFnToStr = Function.prototype.toString;
-        if (origFnToStr.call(wrappedSetInterval) !== origToStr) {
-          Object.defineProperty(wrappedSetInterval, 'toString', {
-            value: function () { return origToStr; },
-            configurable: true
-          });
-        }
-      } catch (_) {}
-      window.setInterval = wrappedSetInterval;
     }
   } catch (_) {}
 
@@ -596,6 +524,13 @@
 
   function runBypassSweep() {
     if (isPaused()) return;
+    if (isCloudflareChallengePresent()) {
+      if (activeObserver) {
+        try { activeObserver.disconnect(); } catch (_) {}
+        activeObserver = null;
+      }
+      return;
+    }
     var blocked = false;
     var host = (window.location.hostname || '').toLowerCase();
 
@@ -636,10 +571,14 @@
         var overlays = root.querySelectorAll(
           '[role="dialog"], [aria-modal="true"], dialog[open], [class*="overlay" i], [class*="modal" i], [id*="adblock" i], [class*="adblock" i], div[data-shb], iframe[srcdoc]'
         );
-        for (var o = 0; o < overlays.length; o++) {
+        var overlayLimit = Math.min(overlays.length, 150);
+        for (var o = 0; o < overlayLimit; o++) {
           var el = overlays[o];
           if (el === document.body || el === document.documentElement || el.id === 'omniblock-element-picker-host' || (el.style && el.style.display === 'none')) continue;
           if (!inShadow && el.tagName !== 'DIALOG' && el.closest && el.closest('article, .post-body, .entry-content')) continue;
+          var isSrcdocWrapper = el.hasAttribute('data-shb') || el.tagName === 'IFRAME';
+          var rawOverlayText = el.textContent || '';
+          if (!isSrcdocWrapper && (rawOverlayText.length < 15 || rawOverlayText.length > 8000)) continue;
           var cs = window.getComputedStyle(el);
           if (cs.display === 'none' || cs.visibility === 'hidden') continue;
           var rect = el.getBoundingClientRect();
@@ -678,13 +617,19 @@
         }
       } catch (_) {}
 
-      // 4. Kartu peringatan anti-adblock inline (aliran normal DOM, misalnya Alert/Card < 45% lebar layar)
+      // 4. Kartu peringatan anti-adblock inline (cek textContent dulu tanpa reflow paksa innerText/getComputedStyle)
       try {
         var inlineCards = root.querySelectorAll('div, section, aside');
-        for (var cIdx = 0; cIdx < inlineCards.length; cIdx++) {
+        var inlineLimit = Math.min(inlineCards.length, 400);
+        for (var cIdx = 0; cIdx < inlineLimit; cIdx++) {
           var card = inlineCards[cIdx];
           if (card === document.body || card === document.documentElement || card.id === 'omniblock-element-picker-host' || (card.style && card.style.display === 'none')) continue;
           if (!inShadow && card.closest && card.closest('article, nav, header, footer')) continue;
+          var roughTxt = card.textContent || '';
+          if (roughTxt.length < 25 || roughTxt.length > 5000) continue;
+          var maybeInline = matchesInlineDetectorCard(roughTxt);
+          var maybeFakeCaptcha = roughTxt.toLowerCase().indexOf('captcha') !== -1 || roughTxt.toLowerCase().indexOf('bukan robot') !== -1 || roughTxt.toLowerCase().indexOf('verify you are human') !== -1;
+          if (!maybeInline && !maybeFakeCaptcha) continue;
           var cardTxt = getVisibleNodeText(card);
           var rawCs = window.getComputedStyle(card);
           var isFixedCard = rawCs.position === 'fixed' || rawCs.position === 'absolute' || (parseInt(rawCs.zIndex || '0', 10) || 0) >= 100;
@@ -740,7 +685,7 @@
     sweepTimer = window.setTimeout(function () {
       sweepTimer = 0;
       runBypassSweep();
-    }, 150);
+    }, 350);
   }
   pendingShadowMo = scheduleSweep;
 
@@ -751,8 +696,8 @@
   }
   window.addEventListener('load', runBypassSweep);
 
-  if (typeof MutationObserver === 'function') {
-    var mo = new MutationObserver(scheduleSweep);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+  if (typeof MutationObserver === 'function' && document.documentElement) {
+    activeObserver = new MutationObserver(scheduleSweep);
+    activeObserver.observe(document.documentElement, { childList: true, subtree: true });
   }
 })();

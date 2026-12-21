@@ -1,11 +1,32 @@
 // OmniBlock Intent-Aware Anti-Popunder, Click-Jacking & Redirect Shield (runs before popup_blocker.js in MAIN world)
 (function initOmniBlockPopupShield() {
   var _obHost = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
-  if (
-    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com|accounts\.firefox\.com|challenges\.cloudflare\.com)$/i.test(
-      _obHost,
-    )
-  ) {
+  var _obExcludedRe =
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|figma\.com|canva\.com|notion\.so|accounts\.firefox\.com|challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i;
+  function _obIsExcludedContext() {
+    if (_obHost && _obExcludedRe.test(_obHost)) return true;
+    var p = (window.location && window.location.pathname ? window.location.pathname : '').toLowerCase();
+    if (p.indexOf('/cdn-cgi/challenge-platform') === 0) return true;
+    if (!_obHost) {
+      try {
+        var ao = window.location && window.location.ancestorOrigins;
+        if (ao && ao.length) {
+          for (var i = 0; i < ao.length; i++) {
+            var ah = new URL(ao[i]).hostname.toLowerCase();
+            if (_obExcludedRe.test(ah)) return true;
+          }
+        }
+      } catch (_) {}
+      try {
+        if (document.referrer) {
+          var rh = new URL(document.referrer).hostname.toLowerCase();
+          if (_obExcludedRe.test(rh)) return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+  if (_obIsExcludedContext()) {
     return;
   }
   if (window.__omniblockPopupShield) return;
@@ -23,7 +44,7 @@
     /(?:\/(?:go|out|away|visit|redirect|redir|track|click|ads?|sponsor|promo|ref|aff)\b|[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:))/i;
 
   var SAFE_AUTH_PAY_HOST_RE =
-    /(?:^|\.)(?:accounts\.google\.com|google\.(?:com|co\.[a-z]{2})|drive\.google\.com|docs\.google\.com|youtube\.com|youtu\.be|github\.com|gitlab\.com|bitbucket\.org|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|twitter\.com|x\.com|microsoftonline\.com|login\.live\.com|appleid\.apple\.com|facebook\.com|paypal\.com|stripe\.com|checkout\.stripe\.com|midtrans\.com|xendit\.co|doku\.com|challenges\.cloudflare\.com)$/i;
+    /(?:^|\.)(?:accounts\.google\.com|google\.(?:com|co\.[a-z]{2})|drive\.google\.com|docs\.google\.com|youtube\.com|youtu\.be|github\.com|gitlab\.com|bitbucket\.org|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|twitter\.com|x\.com|microsoftonline\.com|login\.live\.com|appleid\.apple\.com|facebook\.com|paypal\.com|stripe\.com|checkout\.stripe\.com|midtrans\.com|xendit\.co|doku\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|challenges\.cloudflare\.com|hcaptcha\.com|recaptcha\.net)$/i;
 
   var SAFE_DOWNLOAD_HOST_RE =
     /(?:^|\.)(?:drive\.google\.com|docs\.google\.com|mediafire\.com|mega\.(?:nz|co\.nz|io)|gofile\.io|pixeldrain\.com|terabox\.com|1024terabox\.com|teraboxapp\.com|dropbox\.com|onedrive\.live\.com|1drv\.ms|box\.com|sourceforge\.net|archive\.org|1fichier\.com|buzzheavier\.com|workupload\.com|krakenfiles\.com|send\.cm|catbox\.moe|github\.com|gitlab\.com|bitbucket\.org|huggingface\.co|raw\.githubusercontent\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)$/i;
@@ -240,8 +261,8 @@
       var isClearBg = bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)' || /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.\d+)?\s*\)/i.test(bg);
       var hasBgImg = cs.backgroundImage && cs.backgroundImage !== 'none';
       if (opacity >= 0.15 && (!isClearBg || hasBgImg)) return false;
-      // Ignore elements that hold real controls/media or meaningful visible text
-      if (el.querySelector('video, audio, input, textarea, select, button, img, svg, canvas')) return false;
+      // Ignore elements that hold real controls/media/iframes or meaningful visible text
+      if (el.querySelector('video, audio, input, textarea, select, button, img, svg, canvas, iframe')) return false;
       var txtLen = (el.innerText || '').trim().length;
       if (txtLen > 0) return false;
       return true;

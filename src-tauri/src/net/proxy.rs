@@ -1192,7 +1192,16 @@ async fn handle_proxy_request(
              \t    h === \"www.googleapis.com\" || shExpMatch(h, \"*.gstatic.com\") ||\n\
              \t    shExpMatch(h, \"*.googleusercontent.com\") || h === \"login.live.com\" ||\n\
              \t    shExpMatch(h, \"*.microsoftonline.com\") || h === \"appleid.apple.com\" ||\n\
-             \t    h === \"idmsa.apple.com\" || h === \"accounts.firefox.com\") {{\n\
+             \t    h === \"idmsa.apple.com\" || h === \"accounts.firefox.com\" ||\n\
+             \t    h === \"challenges.cloudflare.com\" || shExpMatch(h, \"*.challenges.cloudflare.com\") ||\n\
+             \t    h === \"hcaptcha.com\" || shExpMatch(h, \"*.hcaptcha.com\") ||\n\
+             \t    h === \"arkoselabs.com\" || shExpMatch(h, \"*.arkoselabs.com\") ||\n\
+             \t    h === \"funcaptcha.com\" || shExpMatch(h, \"*.funcaptcha.com\") ||\n\
+             \t    h === \"claude.ai\" || shExpMatch(h, \"*.claude.ai\") ||\n\
+             \t    h === \"claude.com\" || shExpMatch(h, \"*.claude.com\") ||\n\
+             \t    h === \"claude.site\" || shExpMatch(h, \"*.claude.site\") ||\n\
+             \t    h === \"claudeusercontent.com\" || shExpMatch(h, \"*.claudeusercontent.com\") ||\n\
+             \t    h === \"anthropic.com\" || shExpMatch(h, \"*.anthropic.com\")) {{\n\
              \t\treturn \"DIRECT\";\n\
              \t}}\n\
              \treturn \"PROXY 127.0.0.1:{proxy_port}; DIRECT\";\n\
@@ -1237,7 +1246,10 @@ async fn handle_proxy_request(
         }
 
         let net_filter_active = flags.read().has_active_filters();
-        let is_safe_host = is_connectivity_or_local_host(&host) || is_protected_auth_host(&host);
+        let is_safe_host = is_connectivity_or_local_host(&host)
+            || is_protected_auth_host(&host)
+            || is_challenge_host(&host)
+            || is_claude_platform_host(&host);
         let (https_enabled, ca_trusted) = {
             let fl = flags.read();
             (fl.https_filter, fl.ca_trusted)
@@ -1432,6 +1444,9 @@ async fn handle_proxy_request(
     let host = req.uri().host().unwrap_or("unknown").to_string();
     let is_safe_host = is_connectivity_or_local_host(&host)
         || is_protected_auth_host(&host)
+        || is_challenge_host(&host)
+        || is_claude_platform_host(&host)
+        || req.uri().path().starts_with("/cdn-cgi/")
         || is_google_or_yt_session_path(&host, req.uri().path());
     let req_type = infer_request_type(req.headers(), req.uri().path());
     let source = resolve_filter_source(req_type, req.headers(), &uri_str).to_string();
@@ -1605,6 +1620,9 @@ async fn handle_mitm_http(
     let net_filter_active = flags.read().has_active_filters();
     let is_safe_mitm_req = is_connectivity_or_local_host(&host)
         || is_protected_auth_host(&host)
+        || is_challenge_host(&host)
+        || is_claude_platform_host(&host)
+        || req.uri().path().starts_with("/cdn-cgi/")
         || is_google_or_yt_session_path(&host, req.uri().path());
     let check_res = if net_filter_active && client_id.should_filter && !is_safe_mitm_req {
         filter_engine.check_url(&full_url, &source, req_type).ok()
@@ -1699,6 +1717,34 @@ fn is_facebook_social_host(host: &str) -> bool {
             | "touch.facebook.com"
             | "mbasic.facebook.com"
     )
+}
+
+fn is_challenge_host(host: &str) -> bool {
+    let lower = host.trim().to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "challenges.cloudflare.com"
+            | "hcaptcha.com"
+            | "arkoselabs.com"
+            | "funcaptcha.com"
+            | "recaptcha.net"
+            | "www.recaptcha.net"
+    ) || lower.ends_with(".challenges.cloudflare.com")
+        || lower.ends_with(".hcaptcha.com")
+        || lower.ends_with(".arkoselabs.com")
+        || lower.ends_with(".funcaptcha.com")
+}
+
+fn is_claude_platform_host(host: &str) -> bool {
+    let lower = host.trim().to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "claude.ai" | "claude.com" | "claude.site" | "claudeusercontent.com" | "anthropic.com"
+    ) || lower.ends_with(".claude.ai")
+        || lower.ends_with(".claude.com")
+        || lower.ends_with(".claude.site")
+        || lower.ends_with(".claudeusercontent.com")
+        || lower.ends_with(".anthropic.com")
 }
 
 fn is_instagram_social_host(host: &str) -> bool {
@@ -1876,6 +1922,9 @@ async fn forward_http(
     let req_path = req.uri().path();
     let is_iframe_dest = matches!(sec_dest.as_deref(), Some("iframe") | Some("frame"));
     let skip_html_mutation = is_protected_auth_host(host)
+        || is_challenge_host(host)
+        || is_claude_platform_host(host)
+        || req_path.starts_with("/cdn-cgi/")
         || is_google_or_yt_session_path(host, req_path)
         || (is_iframe_dest && is_google_ecosystem_host(host));
     let wants_html_cosmetic =
@@ -2059,60 +2108,64 @@ async fn forward_http(
                 && content_len.map(|n| n <= 6_291_456).unwrap_or(true);
             let mutates_body = should_inject_cosmetic || should_prune_yt_json;
 
-            let csp_nonce = should_inject_cosmetic.then(next_csp_nonce);
-
-            let mut out = Response::builder().status(status);
-            for (name, val) in upstream.headers() {
-                let lower = name.as_str().to_ascii_lowercase();
-                if matches!(
-                    lower.as_str(),
-                    "transfer-encoding"
-                        | "connection"
-                        | "keep-alive"
-                        | "proxy-connection"
-                        | "alt-svc"
-                ) {
-                    continue;
-                }
-                if status == StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE {
-                    out = out.header(name.as_str(), val.as_bytes());
-                    continue;
-                }
-                if mutates_body
-                    && matches!(
+            let upstream_headers = upstream.headers().clone();
+            let build_response_headers = |mutate: bool, nonce: Option<&str>| {
+                let mut builder = Response::builder().status(status);
+                for (name, val) in &upstream_headers {
+                    let lower = name.as_str().to_ascii_lowercase();
+                    if matches!(
                         lower.as_str(),
-                        "content-length"
-                            | "cache-control"
-                            | "etag"
-                            | "last-modified"
-                            | "expires"
-                            | "pragma"
-                    )
-                {
-                    continue;
-                }
-                if mutates_body && is_gzip && lower == "content-encoding" {
-                    continue;
-                }
-                if let (Some(nonce), Ok(csp_val)) = (csp_nonce.as_deref(), val.to_str()) {
-                    if lower == "content-security-policy"
-                        || lower == "content-security-policy-report-only"
-                    {
-                        let rewritten = rewrite_csp_with_nonce(csp_val, nonce);
-                        out = out.header(name.as_str(), rewritten);
+                        "transfer-encoding"
+                            | "connection"
+                            | "keep-alive"
+                            | "proxy-connection"
+                            | "alt-svc"
+                    ) {
                         continue;
                     }
+                    if status == StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE {
+                        builder = builder.header(name.as_str(), val.as_bytes());
+                        continue;
+                    }
+                    if mutate
+                        && matches!(
+                            lower.as_str(),
+                            "content-length"
+                                | "cache-control"
+                                | "etag"
+                                | "last-modified"
+                                | "expires"
+                                | "pragma"
+                        )
+                    {
+                        continue;
+                    }
+                    if mutate && is_gzip && lower == "content-encoding" {
+                        continue;
+                    }
+                    if let (Some(n), Ok(csp_val)) = (nonce, val.to_str()) {
+                        if lower == "content-security-policy"
+                            || lower == "content-security-policy-report-only"
+                        {
+                            let rewritten = rewrite_csp_with_nonce(csp_val, n);
+                            builder = builder.header(name.as_str(), rewritten);
+                            continue;
+                        }
+                    }
+                    builder = builder.header(name.as_str(), val.as_bytes());
                 }
-                out = out.header(name.as_str(), val.as_bytes());
-            }
-            if status == StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE {
-                out = out.header("connection", "close");
-            }
+                if status == StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE {
+                    builder = builder.header("connection", "close");
+                }
+                if mutate {
+                    builder = builder
+                        .header("cache-control", "no-store, no-cache, must-revalidate")
+                        .header("pragma", "no-cache");
+                }
+                builder
+            };
 
             if mutates_body {
-                out = out
-                    .header("cache-control", "no-store, no-cache, must-revalidate")
-                    .header("pragma", "no-cache");
                 match upstream.bytes().await {
                     Ok(bytes) => {
                         let decoded_bytes = if is_gzip {
@@ -2121,8 +2174,7 @@ async fn forward_http(
                             if gz.read_to_end(&mut plain).is_ok() {
                                 plain
                             } else {
-                                return out
-                                    .header("content-encoding", "gzip")
+                                return build_response_headers(false, None)
                                     .body(full_body(bytes))
                                     .unwrap_or_else(|_| empty_response());
                             }
@@ -2135,36 +2187,39 @@ async fn forward_http(
                             {
                                 prune_youtube_ad_json(&mut json_val, 0);
                                 if let Ok(serialized) = serde_json::to_vec(&json_val) {
-                                    return out
+                                    return build_response_headers(true, None)
                                         .body(full_body(serialized))
                                         .unwrap_or_else(|_| empty_response());
                                 }
                             }
-                            return out
-                                .body(full_body(decoded_bytes))
+                            return build_response_headers(false, None)
+                                .body(full_body(bytes))
                                 .unwrap_or_else(|_| empty_response());
                         }
                         match String::from_utf8(decoded_bytes) {
                             Ok(html) => {
+                                // PENTING: Jangan ubah CSP, cache-control, atau injeksi skrip apa pun
+                                // bila HTML memuat Cloudflare Turnstile / challenge platform!
                                 if is_challenge_or_interstitial_html(&html) {
-                                    return out
-                                        .body(full_body(html))
+                                    return build_response_headers(false, None)
+                                        .body(full_body(bytes))
                                         .unwrap_or_else(|_| empty_response());
                                 }
+                                let csp_nonce = next_csp_nonce();
                                 let injected = inject_cosmetic_style(
                                     &html,
                                     full_url,
                                     host,
                                     filter_engine,
-                                    csp_nonce.as_deref().unwrap_or(""),
+                                    &csp_nonce,
                                 );
-                                return out
+                                return build_response_headers(true, Some(&csp_nonce))
                                     .body(full_body(injected))
                                     .unwrap_or_else(|_| empty_response());
                             }
-                            Err(err) => {
-                                return out
-                                    .body(full_body(err.into_bytes()))
+                            Err(_) => {
+                                return build_response_headers(false, None)
+                                    .body(full_body(bytes))
                                     .unwrap_or_else(|_| empty_response());
                             }
                         }
@@ -2177,6 +2232,8 @@ async fn forward_http(
                     }
                 }
             }
+
+            let out = build_response_headers(false, None);
 
             // Zero-copy chunked streaming untuk CSS, JS, gambar, font, video & download
             let (tx, rx) = mpsc::channel::<Result<Frame<Bytes>, std::io::Error>>(16);
@@ -2406,18 +2463,12 @@ fn infer_request_type(headers: &hyper::HeaderMap, path: &str) -> &'static str {
 }
 
 fn is_challenge_or_interstitial_html(html: &str) -> bool {
-    let head_slice = if html.len() > 8192 {
-        let mut end = 8192;
-        while !html.is_char_boundary(end) {
-            end -= 1;
-        }
-        &html[..end]
-    } else {
-        html
-    };
-    let lower = head_slice.to_ascii_lowercase();
+    let lower = html.to_ascii_lowercase();
     lower.contains("/cdn-cgi/challenge-platform/")
         || lower.contains("cf-turnstile")
+        || lower.contains("challenges.cloudflare.com/turnstile")
+        || lower.contains("challenges.cloudflare.com/cdn-cgi")
+        || lower.contains("__cf_chl_")
         || lower.contains("<title>just a moment...</title>")
         || (lower.contains("http-equiv=\"refresh\"") && html.len() < 4096)
 }
@@ -2433,9 +2484,9 @@ fn inject_cosmetic_style(
     const BASE_COSMETIC_CSS: &str = "[id^=\"div-gpt-ad\"],[id^=\"google_ads_iframe\"],[data-google-query-id],iframe[src*=\"doubleclick\"],iframe[src*=\"googlesyndication\"],iframe[src*=\"adnxs.com\"],iframe[src*=\"adsterra\"],iframe[src*=\"highperformanceformat\"],iframe[src*=\"topcreativeformat\"],iframe[src*=\"exoclick\"],iframe[src*=\"juicyads\"],iframe[src*=\"magsrv\"],iframe[src*=\"mgid.com\"],a[href*=\"goratu.site\"],a[href*=\"akseskaiko\"],a[href*=\"kegz.site\"],a[href*=\"menujupenta\"],a[href*=\"injd.site\"],a[href*=\"orangarab\"],a[href*=\"edmondgroovy\"],a[href*=\"klik.fun\"],a[href*=\"goid.space\"],a[href*=\"terbangrusia\"],a[href*=\"bergurukecina\"],a[target=\"_blank\"][rel~=\"sponsored\"]:has(>img:only-child),a[target=\"_blank\"]:has(>img[src*=\"/s16000/test.\" i]:only-child),a:has(>img[src*=\"/0ads/\"]),a:has(>img[src*=\"/img/ads/\"]),img[src*=\"/0ads/\"],img[src*=\"/img/ads/\"]{display:none!important}";
     const GOOGLE_ADS_CSS: &str = "#taw:has([data-text-ad]),#taw:has(a[href*=\"/aclk?\"]),#tads,#tadsb,#tvcap,#bottomads,#rhs [data-text-ad],#rhs .commercial-unit-desktop-rhs,#rhs .cu-container,.uEierd,[data-text-ad],[aria-label=\"Ads\"],[aria-label=\"Iklan\"]{display:none!important}";
     const YOUTUBE_COSMETIC_CSS: &str = "ytd-engagement-panel-section-list-renderer[target-id^=\"shopping_panel\"],ytd-engagement-panel-section-list-renderer[target-id*=\"shopping\"],ytd-merch-shelf-renderer,ytm-merch-shelf-renderer,ytd-product-details-card-renderer,ytd-shopping-timely-shelf-renderer,#shopping-timely-shelf,.ytShoppingTimelyShelfContentViewModelHost,.ytp-suggested-action,.ytp-featured-product,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,ytd-promoted-sparkles-web-renderer,ytd-promoted-video-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-banner-promo-renderer,#masthead-ad,ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-rich-item-renderer:has(ytd-display-ad-renderer){display:none!important}";
-    const FACEBOOK_COSMETIC_CSS: &str = "[data-ob-meta-ad=\"1\"],[data-pagelet^=\"FeedUnit_\"]:has(a[href*=\"/ads/about\"]),[data-pagelet^=\"FeedUnit_\"]:has(a[href*=\"/ads/preferences\"]),[data-pagelet^=\"FeedUnit_\"]:has(a[attributionsrc*=\"/privacy_sandbox/comet/register/source\"]),div[role=\"feed\"]>div:has(a[href*=\"/ads/about\"]),div[role=\"feed\"]>div:has(a[href*=\"/ads/preferences\"]),div[role=\"feed\"]>div:has(a[attributionsrc*=\"/privacy_sandbox/comet/register/source\"]),div[role=\"feed\"]>div:has([data-ad-rendering-role]),div[role=\"feed\"]>div:has([aria-label=\"Bersponsor\"]),div[role=\"feed\"]>div:has([aria-label=\"Sponsored\"]),div[role=\"complementary\"] [data-pagelet*=\"Sponsored\" i]{display:none!important}";
+    const FACEBOOK_COSMETIC_CSS: &str = "[data-ob-meta-ad=\"1\"],[data-pagelet^=\"FeedUnit_\"]:has(a[href*=\"/ads/about\"]),[data-pagelet^=\"FeedUnit_\"]:has(a[href*=\"/ads/preferences\"]),div[role=\"feed\"]>div:has(a[href*=\"/ads/about\"]),div[role=\"feed\"]>div:has(a[href*=\"/ads/preferences\"]),div[role=\"feed\"]>div:has([aria-label=\"Bersponsor\"]),div[role=\"feed\"]>div:has([aria-label=\"Sponsored\"]),div[role=\"complementary\"] [data-pagelet*=\"Sponsored\" i]{display:none!important}";
     const INSTAGRAM_COSMETIC_CSS: &str = "article[data-ob-meta-ad=\"1\"],article:has(a[href*=\"facebook.com/ads/\"]),article:has(a[href*=\"/ads/about\"]),article:has([aria-label=\"Bersponsor\"]),article:has([aria-label=\"Sponsored\"]){height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important}";
-    const GUARD_SCRIPT_BODY: &str = r#"(function(){if(window.__omniblockGuard)return;window.__omniblockGuard=1;var AD_RE=/(?:\/0ads\/|\/img\/ads\/|\/banner\/get|\/s16000\/test\.|popunder|popads|popcash|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|juicyads|magsrv|realsrv|tsyndicate|onclickalgo|onclickperformance|admaven|adcash|adskeeper|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|togel|judol|rungkad|\bjudi\d*\b|\bslot\d*\b|[a-z]{4,}(?:77|777|88|888|89|138|168|188|288|303|4d)\b|klik\.fun|goratu\.site|akseskaiko|kegz\.site|menujupenta|injd\.site|orangarab|edmondgroovy|goid\.space|terbangrusia|bergurukecina)/i;var REDIR_RE=/[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:)/i;var SAFE_HOST_RE=/(?:^|\.)(?:google\.|googleapis\.com|gstatic\.com|youtube\.com|youtu\.be|github\.com|githubusercontent\.com|gitlab\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|linkedin\.com|reddit\.com|wikipedia\.org|saweria\.co|trakteer\.id|ko-fi\.com|patreon\.com|paypal\.com|stripe\.com|cloudflare\.com|mozilla\.org|microsoft\.com|apple\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com)$/i;function getHost(u){try{return new URL(String(u||''),location.href).hostname.toLowerCase();}catch(_){return '';}}function sameRoot(h){if(!h)return false;var c=location.hostname.toLowerCase();if(h===c)return true;var hp=h.split('.').slice(-2).join('.');var cp=c.split('.').slice(-2).join('.');return hp===cp&&hp.indexOf('.')>0;}function isTrustedHost(u){var h=getHost(u);if(!h)return true;try{var parsed=new URL(String(u||''),location.href);if(REDIR_RE.test(parsed.pathname+parsed.search))return false;}catch(_){}return sameRoot(h)||SAFE_HOST_RE.test(h);}function hideNode(el){if(el){el.style.removeProperty('visibility');el.style.setProperty('display','none','important');}}function releaseHold(a){if(a&&a.dataset&&a.dataset.obPending){delete a.dataset.obPending;if(a.style.display!=='none')a.style.removeProperty('visibility');}}function isAdOnlyWrapper(el){if(!el||el===document.body||el===document.documentElement)return false;if(el.querySelector('h1,h2,h3,h4,h5,h6,nav,header,main,article,section,aside,form,input,textarea,select,table,video,audio'))return false;var links=el.querySelectorAll('a[href]');for(var i=0;i<links.length;i++){if(links[i].style.display!=='none')return false;}var txt=(el.innerText||'').replace(/\b(?:close|tutup|lewati|skip)\b|[×x✕]/gi,'').trim();return txt.length<=25;}function collapseWrappers(a){var cur=a.parentElement;for(var d=0;d<3&&cur&&isAdOnlyWrapper(cur);d++){var cs=getComputedStyle(cur);if(cs.position==='fixed'||cs.position==='sticky'||/banner|floating|iklan|ads/i.test(cur.id+' '+cur.className)||(cur.querySelectorAll('a').length<=2&&(cur.innerText||'').trim().length<=25)){hideNode(cur);cur=cur.parentElement;}else{break;}}}function isSuspectBannerImg(a,im,trusted){var src=String(im.getAttribute('src')||im.getAttribute('data-src')||im.currentSrc||'');var alt=String(im.getAttribute('alt')||im.getAttribute('title')||'');if(AD_RE.test(src)||AD_RE.test(alt))return 1;if(trusted)return 0;if(a.closest('header,nav,footer,article,.post-content,.entry-content,.banner-captcha'))return 0;if(!/\.gif(?:$|\?)/i.test(src)&&sameRoot(getHost(src)))return 0;var meta=(a.className+' '+im.className+' '+src).toLowerCase();if(/(?:logo|avatar|icon|badge|thumb|poster)/.test(meta))return 0;var w=im.naturalWidth||im.getBoundingClientRect().width||0;var h=im.naturalHeight||im.getBoundingClientRect().height||0;if(w===0||h===0){return im.complete?0:-1;}var ratio=w/Math.max(1,h);var wideGif=/\.gif(?:$|\?)/i.test(src)&&w>=180&&h>=30&&ratio>=2.0;var wideStrip=w>=240&&h>=32&&ratio>=2.7;var inAdBox=Boolean(a.closest('[id*="banner" i],[class*="banner" i],[class*="floating" i],[id*="floating" i],[class*="iklan" i],[id*="iklan" i],[class*="sponsor" i],[class*="ads" i],[id*="ads" i]'));if(wideGif||wideStrip||(inAdBox&&a.target==='_blank'&&w>=160&&h>=32))return 1;return 0;}function inspectAnchor(a){if(!a||a.style.display==='none')return;var href=String(a.getAttribute('href')||'');if(!href||href.charAt(0)==='#')return;var rel=String(a.getAttribute('rel')||'');var imgs=a.querySelectorAll('img');if(!imgs.length&&!/sponsored/i.test(rel))return;var trusted=isTrustedHost(href);if(AD_RE.test(href)||AD_RE.test(String(a.getAttribute('title')||''))||(/sponsored/i.test(rel)&&!sameRoot(getHost(href)))||(!trusted&&REDIR_RE.test(href))){hideNode(a);collapseWrappers(a);return;}var pending=false;for(var j=0;j<imgs.length;j++){var res=isSuspectBannerImg(a,imgs[j],trusted);if(res===1){hideNode(a);collapseWrappers(a);return;}if(res===-1){pending=true;if(!imgs[j].dataset.obHook){imgs[j].dataset.obHook='1';(function(anch,imgEl){var done=function(){inspectAnchor(anch);};imgEl.addEventListener('load',done,{once:true});imgEl.addEventListener('error',function(){releaseHold(anch);},{once:true});})(a,imgs[j]);}}}if(pending&&a.target==='_blank'&&(a.textContent||'').trim().length<=3){a.dataset.obPending='1';a.style.setProperty('visibility','hidden','important');setTimeout(function(){releaseHold(a);},2500);}else{releaseHold(a);}}function cleanElementTree(root){if(!root||root.nodeType!==1)return;if(root.tagName==='A'&&root.hasAttribute('href'))inspectAnchor(root);if(root.tagName==='IMG'){var ssrc=String(root.getAttribute('src')||root.getAttribute('data-src')||root.currentSrc||'');var salt=String(root.getAttribute('alt')||'');if(/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(ssrc)||AD_RE.test(salt))hideNode(root.closest('a')||root);var pa=root.closest('a[href]');if(pa)inspectAnchor(pa);}if(root.tagName==='IFRAME'&&root.hasAttribute('src')){if(AD_RE.test(String(root.getAttribute('src')||'')))hideNode(root);}if(!root.querySelectorAll)return;var anchors=root.querySelectorAll('a[href]');for(var i=0;i<anchors.length;i++)inspectAnchor(anchors[i]);var soloImgs=root.querySelectorAll('img');for(var k=0;k<soloImgs.length;k++){var sim=soloImgs[k];var si=String(sim.getAttribute('src')||sim.getAttribute('data-src')||sim.currentSrc||'');var sa=String(sim.getAttribute('alt')||'');if(/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(si)||AD_RE.test(sa))hideNode(sim.closest('a')||sim);}var frames=root.querySelectorAll('iframe[src]');for(var f=0;f<frames.length;f++){if(AD_RE.test(String(frames[f].getAttribute('src')||'')))hideNode(frames[f]);}}function cleanAds(){try{cleanElementTree(document.body||document.documentElement);}catch(_){}}if(typeof MutationObserver!=='undefined'){var mo=new MutationObserver(function(recs){for(var r=0;r<recs.length;r++){var nodes=recs[r].addedNodes;for(var n=0;n<nodes.length;n++){if(nodes[n]&&nodes[n].nodeType===1)cleanElementTree(nodes[n]);}}});mo.observe(document.documentElement,{childList:true,subtree:true});}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',cleanAds,{once:true});}else{cleanAds();}window.addEventListener('load',cleanAds);})();</script>"#;
+    const GUARD_SCRIPT_BODY: &str = r#"(function(){if(window.__omniblockGuard)return;var _h=(location.hostname||'').toLowerCase();if(/(?:^|\.)(?:claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|figma\.com|canva\.com|notion\.so|challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i.test(_h)||String(location.pathname||'').toLowerCase().indexOf('/cdn-cgi/challenge-platform')===0)return;window.__omniblockGuard=1;function hasTurnstile(){try{return Boolean(document.querySelector('.cf-turnstile,[data-cf-turnstile],iframe[src*="challenges.cloudflare.com"],script[src*="challenges.cloudflare.com/turnstile"],script[src*="/cdn-cgi/challenge-platform/"],#challenge-form,#cf-please-wait'));}catch(_){return false;}}var AD_RE=/(?:\/0ads\/|\/img\/ads\/|\/banner\/get|\/s16000\/test\.|popunder|popads|popcash|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|juicyads|magsrv|realsrv|tsyndicate|onclickalgo|onclickperformance|admaven|adcash|adskeeper|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|togel|judol|rungkad|\bjudi\d*\b|\bslot\d*\b|[a-z]{4,}(?:77|777|88|888|89|138|168|188|288|303|4d)\b|klik\.fun|goratu\.site|akseskaiko|kegz\.site|menujupenta|injd\.site|orangarab|edmondgroovy|goid\.space|terbangrusia|bergurukecina)/i;var REDIR_RE=/[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:)/i;var SAFE_HOST_RE=/(?:^|\.)(?:google\.|googleapis\.com|gstatic\.com|youtube\.com|youtu\.be|github\.com|githubusercontent\.com|gitlab\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|linkedin\.com|reddit\.com|wikipedia\.org|saweria\.co|trakteer\.id|ko-fi\.com|patreon\.com|paypal\.com|stripe\.com|cloudflare\.com|mozilla\.org|microsoft\.com|apple\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com)$/i;function getHost(u){try{return new URL(String(u||''),location.href).hostname.toLowerCase();}catch(_){return '';}}function sameRoot(h){if(!h)return false;var c=location.hostname.toLowerCase();if(h===c)return true;var hp=h.split('.').slice(-2).join('.');var cp=c.split('.').slice(-2).join('.');return hp===cp&&hp.indexOf('.')>0;}function isTrustedHost(u){var h=getHost(u);if(!h)return true;try{var parsed=new URL(String(u||''),location.href);if(REDIR_RE.test(parsed.pathname+parsed.search))return false;}catch(_){}return sameRoot(h)||SAFE_HOST_RE.test(h);}function hideNode(el){if(el){el.style.removeProperty('visibility');el.style.setProperty('display','none','important');}}function releaseHold(a){if(a&&a.dataset&&a.dataset.obPending){delete a.dataset.obPending;if(a.style.display!=='none')a.style.removeProperty('visibility');}}function isAdOnlyWrapper(el){if(!el||el===document.body||el===document.documentElement)return false;if(el.querySelector('h1,h2,h3,h4,h5,h6,nav,header,main,article,section,aside,form,input,textarea,select,table,video,audio'))return false;var links=el.querySelectorAll('a[href]');for(var i=0;i<links.length;i++){if(links[i].style.display!=='none')return false;}var txt=(el.innerText||'').replace(/\b(?:close|tutup|lewati|skip)\b|[×x✕]/gi,'').trim();return txt.length<=25;}function collapseWrappers(a){var cur=a.parentElement;for(var d=0;d<3&&cur&&isAdOnlyWrapper(cur);d++){var cs=getComputedStyle(cur);if(cs.position==='fixed'||cs.position==='sticky'||/banner|floating|iklan|ads/i.test(cur.id+' '+cur.className)||(cur.querySelectorAll('a').length<=2&&(cur.innerText||'').trim().length<=25)){hideNode(cur);cur=cur.parentElement;}else{break;}}}function isSuspectBannerImg(a,im,trusted){var src=String(im.getAttribute('src')||im.getAttribute('data-src')||im.currentSrc||'');var alt=String(im.getAttribute('alt')||im.getAttribute('title')||'');if(AD_RE.test(src)||AD_RE.test(alt))return 1;if(trusted)return 0;if(a.closest('header,nav,footer,article,.post-content,.entry-content,.banner-captcha'))return 0;if(!/\.gif(?:$|\?)/i.test(src)&&sameRoot(getHost(src)))return 0;var meta=(a.className+' '+im.className+' '+src).toLowerCase();if(/(?:logo|avatar|icon|badge|thumb|poster)/.test(meta))return 0;var w=im.naturalWidth||im.getBoundingClientRect().width||0;var h=im.naturalHeight||im.getBoundingClientRect().height||0;if(w===0||h===0){return im.complete?0:-1;}var ratio=w/Math.max(1,h);var wideGif=/\.gif(?:$|\?)/i.test(src)&&w>=180&&h>=30&&ratio>=2.0;var wideStrip=w>=240&&h>=32&&ratio>=2.7;var inAdBox=Boolean(a.closest('[id*="banner" i],[class*="banner" i],[class*="floating" i],[id*="floating" i],[class*="iklan" i],[id*="iklan" i],[class*="sponsor" i],[class*="ads" i],[id*="ads" i]'));if(wideGif||wideStrip||(inAdBox&&a.target==='_blank'&&w>=160&&h>=32))return 1;return 0;}function inspectAnchor(a){if(!a||a.style.display==='none')return;var href=String(a.getAttribute('href')||'');if(!href||href.charAt(0)==='#')return;var rel=String(a.getAttribute('rel')||'');var imgs=a.querySelectorAll('img');if(!imgs.length&&!/sponsored/i.test(rel))return;var trusted=isTrustedHost(href);if(AD_RE.test(href)||AD_RE.test(String(a.getAttribute('title')||''))||(/sponsored/i.test(rel)&&!sameRoot(getHost(href)))||(!trusted&&REDIR_RE.test(href))){hideNode(a);collapseWrappers(a);return;}var pending=false;for(var j=0;j<imgs.length;j++){var res=isSuspectBannerImg(a,imgs[j],trusted);if(res===1){hideNode(a);collapseWrappers(a);return;}if(res===-1){pending=true;if(!imgs[j].dataset.obHook){imgs[j].dataset.obHook='1';(function(anch,imgEl){var done=function(){inspectAnchor(anch);};imgEl.addEventListener('load',done,{once:true});imgEl.addEventListener('error',function(){releaseHold(anch);},{once:true});})(a,imgs[j]);}}}if(pending&&a.target==='_blank'&&(a.textContent||'').trim().length<=3){a.dataset.obPending='1';a.style.setProperty('visibility','hidden','important');setTimeout(function(){releaseHold(a);},2500);}else{releaseHold(a);}}function cleanElementTree(root){if(!root||root.nodeType!==1)return;if(root.tagName==='A'&&root.hasAttribute('href'))inspectAnchor(root);if(root.tagName==='IMG'){var ssrc=String(root.getAttribute('src')||root.getAttribute('data-src')||root.currentSrc||'');var salt=String(root.getAttribute('alt')||'');if(/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(ssrc)||AD_RE.test(salt))hideNode(root.closest('a')||root);var pa=root.closest('a[href]');if(pa)inspectAnchor(pa);}if(root.tagName==='IFRAME'&&root.hasAttribute('src')){if(AD_RE.test(String(root.getAttribute('src')||'')))hideNode(root);}if(!root.querySelectorAll)return;var anchors=root.querySelectorAll('a[href]');for(var i=0;i<anchors.length;i++)inspectAnchor(anchors[i]);var soloImgs=root.querySelectorAll('img');for(var k=0;k<soloImgs.length;k++){var sim=soloImgs[k];var si=String(sim.getAttribute('src')||sim.getAttribute('data-src')||sim.currentSrc||'');var sa=String(sim.getAttribute('alt')||'');if(/\/0ads\/|\/img\/ads\/|\/s16000\/test\./i.test(si)||AD_RE.test(sa))hideNode(sim.closest('a')||sim);}var frames=root.querySelectorAll('iframe[src]');for(var f=0;f<frames.length;f++){if(AD_RE.test(String(frames[f].getAttribute('src')||'')))hideNode(frames[f]);}}function cleanAds(){try{if(hasTurnstile()){if(mo){mo.disconnect();mo=null;}return;}cleanElementTree(document.body||document.documentElement);}catch(_){}}var mo=null;if(typeof MutationObserver!=='undefined'&&document.documentElement){mo=new MutationObserver(function(recs){if(hasTurnstile()){mo.disconnect();mo=null;return;}var cnt=0;for(var r=0;r<recs.length;r++){var nodes=recs[r].addedNodes;for(var n=0;n<nodes.length;n++){if(nodes[n]&&nodes[n].nodeType===1){cleanElementTree(nodes[n]);if(++cnt>=40)return;}}}});mo.observe(document.documentElement,{childList:true,subtree:true});}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',cleanAds,{once:true});}else{cleanAds();}window.addEventListener('load',cleanAds);})();</script>"#;
 
     let site_selectors = filter_engine.cosmetic_selectors_for_url(full_url);
     let site_css = if site_selectors.is_empty() {
@@ -2470,7 +2521,10 @@ fn inject_cosmetic_style(
         )
     } else if is_google_search_host(host) {
         format!("<style data-omniblock-cosmetic{nonce_attr}>{GOOGLE_ADS_CSS}{site_css}</style>")
-    } else if is_google_ecosystem_host(host) {
+    } else if is_google_ecosystem_host(host)
+        || is_claude_platform_host(host)
+        || is_challenge_host(host)
+    {
         if site_css.is_empty() {
             return html.to_string();
         }
@@ -2837,6 +2891,21 @@ mod tests {
         assert!(!is_challenge_or_interstitial_html(
             "<html><head><title>Blog</title></head><body>Article</body></html>"
         ));
+        let large_turnstile_html = format!(
+            "<html><head><title>Login</title></head><body>{}<div class=\"cf-turnstile\" data-sitekey=\"abc\"></div></body></html>",
+            "x".repeat(12_000)
+        );
+        assert!(is_challenge_or_interstitial_html(&large_turnstile_html));
+        assert!(is_challenge_or_interstitial_html(
+            "<html><body><script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\"></script></body></html>"
+        ));
+        assert!(is_claude_platform_host("claude.ai"));
+        assert!(is_claude_platform_host("abc123.claudeusercontent.com"));
+        assert!(is_claude_platform_host("preview.claude.site"));
+        assert!(is_claude_platform_host("claude.com"));
+        assert!(is_challenge_host("challenges.cloudflare.com"));
+        assert!(is_challenge_host("eu.challenges.cloudflare.com"));
+        assert!(is_challenge_host("hcaptcha.com"));
 
         let yt_allowlist =
             "script-src 'unsafe-eval' 'self' 'unsafe-inline' https://www.youtube.com";

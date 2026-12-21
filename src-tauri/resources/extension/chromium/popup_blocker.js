@@ -1,6 +1,25 @@
 // Open-source AdGuard Popup Blocker v2.5.117 (https://github.com/AdguardTeam/PopupBlocker, LGPL-3.0)
 (function() {
   if (window.__omniblockAdGuardPB) return;
+  var _agHost = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
+  var _agExcludedRe =
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|figma\.com|canva\.com|notion\.so|facebook\.com|instagram\.com|accounts\.firefox\.com|challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i;
+  if (_agHost && _agExcludedRe.test(_agHost)) return;
+  var _agPath = (window.location && window.location.pathname ? window.location.pathname : '').toLowerCase();
+  if (_agPath.indexOf('/cdn-cgi/challenge-platform') === 0) return;
+  if (!_agHost) {
+    try {
+      var _agAo = window.location && window.location.ancestorOrigins;
+      if (_agAo && _agAo.length) {
+        for (var _agI = 0; _agI < _agAo.length; _agI++) {
+          if (_agExcludedRe.test(new URL(_agAo[_agI]).hostname.toLowerCase())) return;
+        }
+      }
+    } catch (_) {}
+    try {
+      if (document.referrer && _agExcludedRe.test(new URL(document.referrer).hostname.toLowerCase())) return;
+    } catch (_) {}
+  }
   window.__omniblockAdGuardPB = true;
   var STORAGE_PREFIX = '__ob_agpb_';
   var memStore = {};

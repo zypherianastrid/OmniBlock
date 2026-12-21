@@ -174,7 +174,6 @@
       if (obj.sponsored_data.ad_id || obj.sponsored_data.client_token || obj.sponsored_data.hide_flow_data) {
         return true;
       }
-      if (Object.keys(obj.sponsored_data).length > 0) return true;
     }
     var tn = obj.__typename;
     if (
@@ -230,20 +229,21 @@
     }
 
     if (isFacebook) {
-      if (val.viewer && typeof val.viewer === 'object' && 'instream_video_ads' in val.viewer) {
+      if (val.viewer && typeof val.viewer === 'object' && val.viewer.instream_video_ads) {
         val.viewer.instream_video_ads = null;
         stats.removed += 1;
       }
-      if ('side_feed_ads' in val) {
+      if (Array.isArray(val.side_feed_ads) && val.side_feed_ads.length > 0) {
         val.side_feed_ads = [];
         stats.removed += 1;
       }
-      if (val.data && val.data.node && hasFbSponsoredData(val.data.node, 0)) {
+      var isIncrementalChunk = Boolean(val.label || Array.isArray(val.path));
+      if (!isIncrementalChunk && val.data && val.data.node && hasFbSponsoredData(val.data.node, 0)) {
         val.data.node = null;
         stats.removed += 1;
         return val;
       }
-      if (val.node && hasFbSponsoredData(val.node, 0)) {
+      if (!isIncrementalChunk && val.node && hasFbSponsoredData(val.node, 0)) {
         val.node = null;
         stats.removed += 1;
         return val;
@@ -370,6 +370,8 @@
       if (!lineHasMarker) continue;
       try {
         var obj = JSON.parse(line);
+        // Jangan modifikasi chunk incremental @defer/@stream Comet agar boundary Feed tidak macet di skeleton
+        if (isFacebook && (obj.label || Array.isArray(obj.path))) continue;
         var lineStats = { removed: 0 };
         pruneMetaPayload(obj, 0, lineStats);
         if (lineStats.removed > 0) {
@@ -417,11 +419,17 @@
                 var newHeaders = new Headers(resp.headers);
                 newHeaders.delete('content-length');
                 newHeaders.delete('content-encoding');
-                return new Response(pruned, {
+                var newResp = new Response(pruned, {
                   status: resp.status,
                   statusText: resp.statusText,
                   headers: newHeaders,
                 });
+                try {
+                  if (resp.url) {
+                    Object.defineProperty(newResp, 'url', { value: resp.url, configurable: true });
+                  }
+                } catch (_) {}
+                return newResp;
               })
               .catch(function () {
                 return resp;
@@ -442,7 +450,7 @@
     var origXhrOpen = XMLHttpRequest.prototype.open;
     var wrappedXhrOpen = function open(method, url) {
       try {
-        xhrMeta.set(this, { url: String(url || ''), pruned: null, lastRaw: null });
+        xhrMeta.set(this, { url: String(url || ''), pruned: null, lastRaw: null, sawStreaming: false });
       } catch (_) {}
       return origXhrOpen.apply(this, arguments);
     };
@@ -457,7 +465,13 @@
         if (isPaused() || typeof raw !== 'string') return raw;
         var meta = xhrMeta.get(this);
         if (!meta || !isMetaApiUrl(meta.url)) return raw;
+        if (this.readyState === 3) {
+          meta.sawStreaming = true;
+          return raw;
+        }
         if (this.readyState === 4) {
+          // Jaga konsistensi offset cursor saat FB Comet membaca XHR secara progresif/streaming
+          if (meta.sawStreaming) return raw;
           if (meta.lastRaw !== raw) {
             meta.lastRaw = raw;
             meta.pruned = pruneMetaResponseText(raw);
@@ -482,7 +496,12 @@
         if (isPaused()) return raw;
         var meta = xhrMeta.get(this);
         if (!meta || !isMetaApiUrl(meta.url)) return raw;
+        if (this.readyState === 3) {
+          meta.sawStreaming = true;
+          return raw;
+        }
         if (this.readyState === 4 && typeof raw === 'string') {
+          if (meta.sawStreaming) return raw;
           if (meta.lastRaw !== raw) {
             meta.lastRaw = raw;
             meta.pruned = pruneMetaResponseText(raw);
@@ -624,15 +643,15 @@
     return out.join(' ');
   }
 
-  function isElementSponsoredLabel(el) {
+  function isElementSponsoredLabel(el, strongOnly) {
     if (!el || el.nodeType !== 1) return false;
     var aria = el.getAttribute('aria-label');
-    if (aria && isSponsoredExact(aria)) return true;
+    if (aria && isSponsoredExact(aria, strongOnly)) return true;
     var labelled = resolveAriaLabelledBy(el);
-    if (labelled && isSponsoredExact(labelled)) return true;
+    if (labelled && isSponsoredExact(labelled, strongOnly)) return true;
 
     var rawText = el.textContent || '';
-    if (rawText.length <= 160 && isSponsoredExact(rawText)) return true;
+    if (rawText.length <= 160 && isSponsoredExact(rawText, strongOnly)) return true;
 
     // Untuk label yang di-obfuscate (split span / CSS order / SVG <use> / ::after)
     if (
@@ -641,7 +660,7 @@
       (el.children.length >= 1 || el.querySelector('svg') !== null)
     ) {
       var deobf = extractDeobfuscatedText(el, 0);
-      if (isSponsoredExact(deobf, false, true)) return true;
+      if (isSponsoredExact(deobf, strongOnly, true)) return true;
     }
     return false;
   }
@@ -690,9 +709,10 @@
   }
 
   function scanFacebookAds() {
-    // 1. Structural ad links & rendering markers (100% kebal obfuscation teks)
+    // 1. Structural ad links khusus iklan (jangan cocokkan [data-ad-rendering-role] atau [data-ad-preview]
+    //    karena Facebook memasang atribut itu di SEMUA postingan organik juga!)
     var structural = document.querySelectorAll(
-      'a[href*="/ads/about"], a[href*="/ads/preferences"], a[href*="facebook.com/ads/about"], a[href*="facebook.com/ads/preferences"], a[attributionsrc*="/privacy_sandbox/comet/register/source"], [data-ad-rendering-role], [data-ad-preview="message"], [data-ad-comet-preview="message"]',
+      'a[href*="/ads/about"], a[href*="/ads/preferences"], a[href*="facebook.com/ads/about"], a[href*="facebook.com/ads/preferences"]',
     );
     for (var i = 0; i < structural.length; i++) {
       var node = structural[i];
@@ -708,6 +728,17 @@
       }
     }
 
+    // 1b. RightRail / sidebar kanan: link atribusi privacy_sandbox aman diblokir hanya di complementary
+    var railAttribution = document.querySelectorAll(
+      '[role="complementary"] a[attributionsrc*="/privacy_sandbox/comet/register/source"], [data-pagelet="RightRail"] a[attributionsrc*="/privacy_sandbox/comet/register/source"]',
+    );
+    for (var r = 0; r < railAttribution.length; r++) {
+      var rNode = railAttribution[r];
+      if (rNode.closest('[data-ob-meta-ad="1"]')) continue;
+      var rc = findFacebookRightRailCard(rNode);
+      if (rc) collapseAdNode(rc, 'facebook-rail-ad', true);
+    }
+
     // 2. Feed units: cek header/subheader untuk label "Bersponsor" / "Sponsored" (termasuk split-span & SVG)
     var units = document.querySelectorAll(
       '[data-pagelet^="FeedUnit_"], div[role="feed"] > div, div[aria-posinset], div[role="main"] div[role="article"]',
@@ -721,18 +752,20 @@
       var matched = false;
       for (var c = 0; c < candidates.length && c < 120; c++) {
         var cand = candidates[c];
-        // Skip area komentar / caption panjang agar tidak false-positive
-        if (cand.closest('[data-ad-preview="message"], form, [contenteditable="true"]')) continue;
+        // Skip area komentar / caption postingan agar tidak false-positive
+        if (cand.closest('[data-ad-preview="message"], [data-ad-comet-preview="message"], [data-ad-rendering-role="story_message"], form, [contenteditable="true"]')) continue;
+        var closestArt = cand.closest('[role="article"]');
+        if (closestArt && closestArt.parentElement && closestArt.parentElement.closest('[role="article"]')) continue;
         if (cand.tagName === 'SVG' || cand.tagName === 'svg') {
           var svgTxt = extractDeobfuscatedText(cand, 0);
-          if (isSponsoredExact(svgTxt, false)) {
+          if (isSponsoredExact(svgTxt, true)) {
             matched = true;
             break;
           }
           continue;
         }
         if (cand.children.length > 40) continue;
-        if (isElementSponsoredLabel(cand)) {
+        if (isElementSponsoredLabel(cand, true)) {
           matched = true;
           break;
         }

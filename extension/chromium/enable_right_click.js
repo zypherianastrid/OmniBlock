@@ -9,7 +9,7 @@
 
   const HOST = (window.location.hostname || '').toLowerCase();
   const EXCLUDED_RE =
-    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com|facebook\.com|instagram\.com|figma\.com|canva\.com|notion\.so|docs\.google\.com|cloudflare\.com)$/i;
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|microsoftonline\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|facebook\.com|instagram\.com|figma\.com|canva\.com|notion\.so|docs\.google\.com|cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i;
   if (!HOST || EXCLUDED_RE.test(HOST)) return;
 
   if (window.__omniBlockRightClickInitialized) return;

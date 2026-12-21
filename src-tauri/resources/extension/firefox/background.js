@@ -75,6 +75,12 @@ const AUTH_EXCLUDED_DOMAINS = [
   'appleid.apple.com',
   'idmsa.apple.com',
   'accounts.firefox.com',
+  'challenges.cloudflare.com',
+  'claude.ai',
+  'claude.com',
+  'claude.site',
+  'claudeusercontent.com',
+  'anthropic.com',
 ];
 
 const TRACKER_HOST_RE =

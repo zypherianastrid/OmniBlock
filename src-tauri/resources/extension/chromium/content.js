@@ -1,12 +1,40 @@
 (function initOmniBlockCosmetic() {
   const _initHost = (window.location.hostname || '').toLowerCase();
   const AUTH_HOST_RE =
-    /^(?:accounts\.google\.com|accounts\.youtube\.com|myaccount\.google\.com|ogs\.google\.com|consent\.google\.com|consent\.youtube\.com|passwords\.google\.com|login\.live\.com|login\.microsoftonline\.com|appleid\.apple\.com|idmsa\.apple\.com|accounts\.firefox\.com|challenges\.cloudflare\.com)$/i;
-  if (AUTH_HOST_RE.test(_initHost) || _initHost.endsWith('.microsoftonline.com')) return;
-
+    /^(?:accounts\.google\.com|accounts\.youtube\.com|myaccount\.google\.com|ogs\.google\.com|consent\.google\.com|consent\.youtube\.com|passwords\.google\.com|login\.live\.com|login\.microsoftonline\.com|appleid\.apple\.com|idmsa\.apple\.com|accounts\.firefox\.com|challenges\.cloudflare\.com|hcaptcha\.com|arkoselabs\.com|funcaptcha\.com|recaptcha\.net)$/i;
+  const AUTH_SUFFIX_RE =
+    /(?:\.microsoftonline\.com|\.challenges\.cloudflare\.com|\.hcaptcha\.com|\.arkoselabs\.com|\.funcaptcha\.com)$/i;
   const TRUSTED_PLATFORM_RE =
-    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com)$/i;
-  const isTrustedPlatform = TRUSTED_PLATFORM_RE.test(_initHost);
+    /(?:^|\.)(?:google\.(?:com|co\.[a-z]{2}|[a-z]{2})|youtube\.com|googleapis\.com|gstatic\.com|googleusercontent\.com|microsoft\.com|live\.com|apple\.com|icloud\.com|github\.com|openai\.com|chatgpt\.com|claude\.ai|claude\.com|claude\.site|claudeusercontent\.com|anthropic\.com|figma\.com|canva\.com|notion\.so)$/i;
+  const _initPath = (window.location.pathname || '').toLowerCase();
+  if (
+    AUTH_HOST_RE.test(_initHost) ||
+    AUTH_SUFFIX_RE.test(_initHost) ||
+    _initPath.startsWith('/cdn-cgi/challenge-platform')
+  ) {
+    return;
+  }
+  let _isExcludedParentFrame = false;
+  if (!_initHost) {
+    try {
+      const ao = window.location.ancestorOrigins;
+      if (ao && ao.length) {
+        for (let i = 0; i < ao.length; i += 1) {
+          const ah = new URL(ao[i]).hostname.toLowerCase();
+          if (AUTH_HOST_RE.test(ah) || AUTH_SUFFIX_RE.test(ah)) return;
+          if (TRUSTED_PLATFORM_RE.test(ah)) _isExcludedParentFrame = true;
+        }
+      }
+    } catch {}
+    if (!_isExcludedParentFrame && document.referrer) {
+      try {
+        const rh = new URL(document.referrer).hostname.toLowerCase();
+        if (AUTH_HOST_RE.test(rh) || AUTH_SUFFIX_RE.test(rh)) return;
+        if (TRUSTED_PLATFORM_RE.test(rh)) _isExcludedParentFrame = true;
+      } catch {}
+    }
+  }
+  const isTrustedPlatform = TRUSTED_PLATFORM_RE.test(_initHost) || _isExcludedParentFrame;
 
   const COOKIE_BANNER_CSS = [
     '#onetrust-consent-sdk',
@@ -357,11 +385,8 @@
     '[data-ob-meta-ad="1"]',
     '[data-pagelet^="FeedUnit_"]:has(a[href*="/ads/about"])',
     '[data-pagelet^="FeedUnit_"]:has(a[href*="/ads/preferences"])',
-    '[data-pagelet^="FeedUnit_"]:has(a[attributionsrc*="/privacy_sandbox/comet/register/source"])',
     'div[role="feed"] > div:has(a[href*="/ads/about"])',
     'div[role="feed"] > div:has(a[href*="/ads/preferences"])',
-    'div[role="feed"] > div:has(a[attributionsrc*="/privacy_sandbox/comet/register/source"])',
-    'div[role="feed"] > div:has([data-ad-rendering-role])',
     'div[role="feed"] > div:has([aria-label="Bersponsor"])',
     'div[role="feed"] > div:has([aria-label="Sponsored"])',
     'div[role="complementary"] [data-pagelet*="Sponsored" i]',
@@ -778,9 +803,14 @@
     if (judolObserver || !document.documentElement || typeof globalThis.MutationObserver !== 'function') return;
     judolObserver = new globalThis.MutationObserver((mutations) => {
       if (document.documentElement.dataset.omniblockPaused === '1') return;
+      let processed = 0;
       for (const mut of mutations) {
         for (const node of mut.addedNodes) {
-          if (node && node.nodeType === 1) cleanElementTree(node);
+          if (node && node.nodeType === 1) {
+            cleanElementTree(node);
+            processed += 1;
+            if (processed >= 40) return;
+          }
         }
       }
     });
