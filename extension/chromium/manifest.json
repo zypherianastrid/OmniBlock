@@ -118,6 +118,46 @@
     },
     {
       "matches": [
+        "*://pinterest.com/*",
+        "*://*.pinterest.com/*",
+        "*://*.pinterest.co.uk/*",
+        "*://*.pinterest.de/*",
+        "*://*.pinterest.fr/*",
+        "*://*.pinterest.jp/*",
+        "*://*.pinterest.co.kr/*",
+        "*://*.pinterest.ca/*",
+        "*://*.pinterest.com.au/*",
+        "*://*.pinterest.es/*",
+        "*://*.pinterest.it/*",
+        "*://*.pinterest.com.mx/*",
+        "*://*.pinterest.pt/*",
+        "*://*.pinterest.ru/*",
+        "*://*.pinterest.se/*",
+        "*://*.pinterest.nl/*",
+        "*://*.pinterest.ph/*",
+        "*://*.pinterest.cl/*",
+        "*://*.pinterest.nz/*",
+        "*://*.pinterest.at/*",
+        "*://*.pinterest.ch/*",
+        "*://*.pinterest.dk/*",
+        "*://*.pinterest.ie/*",
+        "*://*.pinterest.co.id/*"
+      ],
+      "exclude_matches": [
+        "*://ads.pinterest.com/*",
+        "*://business.pinterest.com/*",
+        "*://developers.pinterest.com/*",
+        "*://analytics.pinterest.com/*",
+        "*://help.pinterest.com/*",
+        "*://policy.pinterest.com/*",
+        "*://about.pinterest.com/*"
+      ],
+      "js": ["pinterest_adblock.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
         "*://youtube.com/*",
         "*://www.youtube.com/*",
         "*://m.youtube.com/*",

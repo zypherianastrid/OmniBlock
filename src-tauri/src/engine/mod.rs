@@ -172,6 +172,8 @@ impl FilterEngine {
 
     /// Mengembalikan daftar selector CSS kosmetik standar (EasyList, uBlock, ABPindo) untuk URL tertentu.
     pub fn cosmetic_selectors_for_url(&self, url: &str) -> Vec<String> {
+        let lower_url = url.to_ascii_lowercase();
+        let is_pinterest = lower_url.contains("pinterest.");
         let guard = self.engine.read();
         let res = guard.url_cosmetic_resources(url);
         let mut out = Vec::new();
@@ -181,6 +183,12 @@ impl FilterEngine {
                 || trimmed.len() > 240
                 || Self::is_anti_adblock_bait_selector(trimmed)
             {
+                continue;
+            }
+            // Pada Pinterest, rule EasyList `a[href*="&epik="]` hanya menyembunyikan tag <a> di dalam pin
+            // dan meninggalkan kotak putih kosong dengan tombol "..." di grid masonry. Ditangani penuh
+            // oleh `pinterest_adblock.js` (JSON pruning + hide seluruh [data-grid-item] + masonry reflow).
+            if is_pinterest && (trimmed.contains("epik=") || trimmed == "a[href*=\"&epik=\"]") {
                 continue;
             }
             if trimmed.contains("+js(")

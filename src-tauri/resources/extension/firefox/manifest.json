@@ -33,6 +33,15 @@
   "host_permissions": [
     "<all_urls>"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "omniblock_baseline",
+        "enabled": true,
+        "path": "rules/baseline.json"
+      }
+    ]
+  },
   "background": {
     "scripts": ["background.js"]
   },
@@ -116,7 +125,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["popup_shield.js", "popup_blocker.js", "adblock_bypass.js", "yt_adblock.js", "meta_adblock.js", "war/*"],
+      "resources": ["popup_shield.js", "popup_blocker.js", "adblock_bypass.js", "yt_adblock.js", "meta_adblock.js", "pinterest_adblock.js", "war/*"],
       "matches": ["<all_urls>"]
     }
   ]

@@ -52,8 +52,13 @@
         _initHost === 'instagram.com' ||
         _initHost === 'www.instagram.com' ||
         _initHost === 'm.instagram.com';
+      const isPinterest =
+        /(?:^|\.)pinterest\.(?:com|co\.[a-z]{2}|[a-z]{2,3})$/i.test(_initHost) &&
+        !/^(?:ads|business|developers|analytics|help|policy|about)\./i.test(_initHost);
       if (isMetaSocial) {
         files.push('meta_adblock.js');
+      } else if (isPinterest) {
+        files.push('pinterest_adblock.js');
       } else if (!isTrustedPlatform) {
         files.push('popup_shield.js', 'popup_blocker.js', 'adblock_bypass.js');
       } else if (_initHost === 'youtube.com' || _initHost === 'www.youtube.com' || _initHost === 'm.youtube.com' || _initHost === 'music.youtube.com') {
@@ -435,6 +440,10 @@
     'article:has([aria-label="Sponsored"])',
   ];
 
+  const PINTEREST_AD_CSS = [
+    '[data-ob-pin-ad="1"]',
+  ];
+
   const ADSENSE_COLLAPSE_RULE =
     'ins.adsbygoogle[data-ad-client],ins.adsbygoogle[data-ad-slot]{height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;border:0!important;padding:0!important;margin:0!important}';
 
@@ -442,16 +451,55 @@
     '[id^="div-gpt-ad"]',
     '[id^="google_ads_iframe"]',
     '[data-google-query-id]',
+    '[id^="yandex_rtb"]',
+    '[id^="ScriptRootC"]',
+    '[data-revcontent-widget]',
+    '.OUTBRAIN',
     'iframe[src*="doubleclick"]',
     'iframe[src*="googlesyndication"]',
     'iframe[src*="adnxs.com"]',
     'iframe[src*="adsterra"]',
     'iframe[src*="highperformanceformat"]',
     'iframe[src*="topcreativeformat"]',
+    'iframe[src*="effectivegatecpm"]',
+    'iframe[src*="highrevenuegate"]',
     'iframe[src*="exoclick"]',
+    'iframe[src*="exosrv"]',
+    'iframe[src*="exdynsrv"]',
+    'iframe[src*="pemsrv"]',
     'iframe[src*="juicyads"]',
     'iframe[src*="magsrv"]',
+    'iframe[src*="realsrv"]',
+    'iframe[src*="tsyndicate"]',
+    'iframe[src*="trafficjunky"]',
+    'iframe[src*="trafficstars"]',
+    'iframe[src*="trafficfactory"]',
+    'iframe[src*="adspyglass"]',
+    'iframe[src*="plugrush"]',
+    'iframe[src*="eroadvertising"]',
     'iframe[src*="mgid.com"]',
+    'iframe[src*="adskeeper"]',
+    'iframe[src*="revcontent"]',
+    'iframe[src*="taboola"]',
+    'iframe[src*="outbrain"]',
+    'iframe[src*="criteo"]',
+    'iframe[src*="pubmatic"]',
+    'iframe[src*="rubiconproject"]',
+    'iframe[src*="hilltopads"]',
+    'iframe[src*="clickadu"]',
+    'iframe[src*="clickadilla"]',
+    'iframe[src*="galaksion"]',
+    'iframe[src*="monetag"]',
+    'iframe[src*="propu.sh"]',
+    'iframe[src*="acscdn"]',
+    'iframe[src*="adcash"]',
+    'iframe[src*="admaven"]',
+    'iframe[src*="popads"]',
+    'iframe[src*="popcash"]',
+    'iframe[src*="bngpt"]',
+    'iframe[src*="mnaspm"]',
+    'iframe[src*="xlirdr"]',
+    'iframe[src*="xlivrdr"]',
     'a[href*="goratu.site"]',
     'a[href*="akseskaiko"]',
     'a[href*="kegz.site"]',
@@ -463,16 +511,28 @@
     'a[href*="goid.space"]',
     'a[href*="terbangrusia"]',
     'a[href*="bergurukecina"]',
+    'a[href*="effectivegatecpm"]',
+    'a[href*="highrevenuegate"]',
+    'a[href*="profitablegate"]',
+    'a[href*="profitablecpmrate"]',
+    'a[href*="revenuecpmgate"]',
+    'a[href*="al5sm.com"]',
+    'a[href*="otieu.com"]',
+    'a[href*="go.mnaspm.com"]',
+    'a[href*="go.xlirdr.com"]',
+    'a[href*="go.xlivrdr.com"]',
     'a[target="_blank"][rel~="sponsored"]:has(> img:only-child)',
     'a[target="_blank"]:has(> img[src*="/s16000/test." i]:only-child)',
     'a:has(> img[src*="/0ads/"])',
     'a:has(> img[src*="/img/ads/"])',
+    'a:has(> img[src*="/banner-ads/"])',
     'img[src*="/0ads/"]',
     'img[src*="/img/ads/"]',
+    'img[src*="/banner-ads/"]',
   ];
 
   const JUDOL_RE =
-    /(?:\/0ads\/|\/img\/ads\/|\/banner\/get|\/s16000\/test\.|popunder|popads|popcash|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|juicyads|magsrv|realsrv|tsyndicate|onclickalgo|onclickperformance|admaven|adcash|adskeeper|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|togel|judol|rungkad|\bjudi\d*\b|\bslot\d*\b|[a-z]{4,}(?:77|777|88|888|89|138|168|188|288|303|4d)\b|klik\.fun|goratu\.site|akseskaiko|kegz\.site|menujupenta|injd\.site|orangarab|edmondgroovy|goid\.space|terbangrusia|bergurukecina)/i;
+    /(?:\/0ads\/|\/img\/ads\/|\/banner\/get|\/banner-ads\/|\/s16000\/test\.|popunder|popads|popcash|popmyads|popundertotal|propellerads|propu\.sh|monetag|acscdn|adsterra|highperformanceformat|topcreativeformat|effectivegatecpm|highrevenuegate|profitabledisplaynetwork|profitablegate|profitablecpmrate|revenuecpmgate|hilltopads|clickadu|galaksion|clickadilla|exoclick|exosrv|exdynsrv|pemsrv|juicyads|magsrv|realsrv|tsyndicate|trafficjunky|trafficstars|trafficfactory|adspyglass|plugrush|eroadvertising|adnium|onclickalgo|onclickperformance|admaven|adcash|adskeeper|kadam\.net|adxadserv|bidvertiser|adxcore|adxpansion|adsrvmedia|al5sm\.com|otieu\.com|groleegni\.net|gizokraijaw\.net|libtl\.com|onmarshtompor\.com|tzegilo\.com|outoctillerytor\.com|alwingulla\.com|dolohen\.com|gleamingsprings\.com|thaudray\.com|paupsobor\.com|wpadmngr\.com|go\.xlirdr\.com|go\.xlivrdr\.com|go\.mnaspm\.com|creative\.mnaspm\.com|bngpt\.com|bngpromo\.com|mgid|sbobet|pragmatic|pgsoft|habanero|spadegaming|joker123|dominoqq|mixparlay|gacor|maxwin|togel|judol|rungkad|\bjudi\d*\b|\bslot\d*\b|[a-z]{4,}(?:77|777|88|888|89|138|168|188|288|303|4d)\b|klik\.fun|goratu\.site|akseskaiko|kegz\.site|menujupenta|injd\.site|orangarab|edmondgroovy|goid\.space|terbangrusia|bergurukecina)/i;
   const REDIR_RE = /[?&](?:u|url|dest|target|to|out|go|redir|redirect|adurl|link)=https?(?:%3A|:)/i;
   const SAFE_HOST_RE =
     /(?:^|\.)(?:google\.|googleapis\.com|gstatic\.com|youtube\.com|youtu\.be|github\.com|githubusercontent\.com|gitlab\.com|instagram\.com|facebook\.com|fb\.com|tiktok\.com|twitter\.com|x\.com|discord\.(?:com|gg)|t\.me|telegram\.(?:org|me)|wa\.me|whatsapp\.com|linkedin\.com|reddit\.com|wikipedia\.org|saweria\.co|trakteer\.id|ko-fi\.com|patreon\.com|paypal\.com|stripe\.com|cloudflare\.com|mozilla\.org|microsoft\.com|apple\.com|openai\.com|chatgpt\.com|claude\.ai|anthropic\.com)$/i;
@@ -525,7 +585,10 @@
       host === 'instagram.com' ||
       host === 'www.instagram.com' ||
       host === 'm.instagram.com';
-    return { host, isGoogleSearch, isYouTube, isFacebook, isInstagram };
+    const isPinterest =
+      /(?:^|\.)pinterest\.(?:com|co\.[a-z]{2}|[a-z]{2,3})$/i.test(host) &&
+      !/^(?:ads|business|developers|analytics|help|policy|about)\./i.test(host);
+    return { host, isGoogleSearch, isYouTube, isFacebook, isInstagram, isPinterest };
   }
 
   function filterValidSelectors(list) {
@@ -806,7 +869,7 @@
       });
   }
 
-  const { host, isGoogleSearch, isYouTube, isFacebook, isInstagram } = getHostInfo();
+  const { host, isGoogleSearch, isYouTube, isFacebook, isInstagram, isPinterest } = getHostInfo();
   let googleObserver = null;
 
   if (isGoogleSearch) {
@@ -827,6 +890,11 @@
     injectRawStyle(
       'meta-ig-fast',
       `${INSTAGRAM_AD_CSS.join(',')}{height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important}`,
+    );
+  } else if (isPinterest) {
+    injectRawStyle(
+      'pinterest-fast',
+      `${PINTEREST_AD_CSS.join(',')}{display:none!important;visibility:hidden!important;opacity:0!important;height:0!important;min-height:0!important;max-height:0!important;pointer-events:none!important}`,
     );
   } else if (!isTrustedPlatform) {
     injectRawStyle('adsense-collapse', ADSENSE_COLLAPSE_RULE);
@@ -851,7 +919,7 @@
     });
     judolObserver.observe(document.documentElement, { childList: true, subtree: true });
   }
-  if (!isYouTube && !isFacebook && !isInstagram && !isTrustedPlatform && typeof globalThis.MutationObserver === 'function') {
+  if (!isYouTube && !isFacebook && !isInstagram && !isPinterest && !isTrustedPlatform && typeof globalThis.MutationObserver === 'function') {
     if (document.documentElement) {
       attachJudolObserver();
     } else {
@@ -1018,6 +1086,8 @@
         for (const [dom, sels] of Object.entries(domainMap)) {
           if ((host === dom || host.endsWith(`.${dom}`)) && Array.isArray(sels)) {
             for (const s of sels) {
+              // Pada Pinterest, jangan pernah inject rule raw `a[href*="&epik="]` karena membuat kartu pin kosong putih
+              if (isPinterest && String(s).includes('epik=')) continue;
               if (!blockedForDomain.has(s)) matchedDomainSelectors.push(s);
             }
           }

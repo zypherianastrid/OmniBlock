@@ -790,6 +790,8 @@ pub fn build_native_sync_response(
     }
 
     // Pass 1: muat seluruh aturan pengecualian (@@, #@#, $generichide) terlebih dahulu agar tidak terpotong per_list_cap.
+    let mut allow_dnr_rules: Vec<serde_json::Value> = Vec::new();
+    let mut block_dnr_rules: Vec<serde_json::Value> = Vec::new();
     let exception_dnr_cap = (MAX_DNR_RULES / 2).min(6000);
     for line in custom_rules.lines() {
         let t = line.trim();
@@ -805,7 +807,7 @@ pub fn build_native_sync_response(
                 &mut domain_cosmetic_exceptions,
                 &mut global_cosmetic_exceptions,
                 &mut generichide_domains,
-                &mut dnr_rules,
+                &mut allow_dnr_rules,
                 &mut next_id,
                 Some(&badfiltered_rules),
             );
@@ -826,7 +828,7 @@ pub fn build_native_sync_response(
                     &mut domain_cosmetic_exceptions,
                     &mut global_cosmetic_exceptions,
                     &mut generichide_domains,
-                    &mut dnr_rules,
+                    &mut allow_dnr_rules,
                     &mut next_id,
                     Some(&badfiltered_rules),
                 );
@@ -835,6 +837,8 @@ pub fn build_native_sync_response(
     }
 
     // Pass 2: muat aturan pemblokiran & kosmetik dengan menghormati $badfilter serta kuota per daftar.
+    // Disimpan di vec terpisah agar saat dipadatkan dengan `requestDomains` dan dibatasi ke
+    // SAFE_NATIVE_MSG_BYTES (1 MiB), aturan `allow` tidak pernah menghapus 100% aturan `block`!
     for line in custom_rules.lines() {
         let t = line.trim();
         if t.starts_with("@@") || t.contains("#@#") {
@@ -851,21 +855,22 @@ pub fn build_native_sync_response(
             &mut domain_cosmetic_exceptions,
             &mut global_cosmetic_exceptions,
             &mut generichide_domains,
-            &mut dnr_rules,
+            &mut block_dnr_rules,
             &mut next_id,
             Some(&badfiltered_rules),
         );
     }
 
     for (id, content) in loaded_lists {
-        if dnr_rules.len() >= MAX_DNR_RULES {
+        if block_dnr_rules.len() >= MAX_DNR_RULES {
             break;
         }
         let per_list_cap = match id.as_str() {
-            "urlhaus-1" | "plowe-0" => 3500,
-            _ => 6000,
+            "urlhaus-1" | "plowe-0" => 4000,
+            "ublock-filters" | "easylist" | "easyprivacy" => 6000,
+            _ => 3500,
         };
-        let list_cap = (dnr_rules.len() + per_list_cap).min(MAX_DNR_RULES);
+        let list_cap = (block_dnr_rules.len() + per_list_cap).min(MAX_DNR_RULES);
         for line in content.lines() {
             let t = line.trim();
             if t.starts_with("@@") || t.contains("#@#") {
@@ -882,10 +887,35 @@ pub fn build_native_sync_response(
                 &mut domain_cosmetic_exceptions,
                 &mut global_cosmetic_exceptions,
                 &mut generichide_domains,
-                &mut dnr_rules,
+                &mut block_dnr_rules,
                 &mut next_id,
                 Some(&badfiltered_rules),
             );
+        }
+    }
+
+    // Padatkan rule domain sederhana `||domain.com^` ke batch `requestDomains` (maks 200 domain/rule)
+    // agar ribuan aturan iklan/tracker/malware muat jauh di bawah batas 1 MiB Native Messaging Chrome.
+    let critical_len = dnr_rules.len();
+    let mut compacted_allow = compact_dnr_rules_with_request_domains(allow_dnr_rules, &mut next_id);
+    let mut compacted_block = compact_dnr_rules_with_request_domains(block_dnr_rules, &mut next_id);
+    // Pastikan aturan block berbasis batch/domain tidak melebihi batas total DNR Chrome
+    let max_allow_rules = 2500usize;
+    if compacted_allow.len() > max_allow_rules {
+        compacted_allow.truncate(max_allow_rules);
+    }
+    let remaining_slots = MAX_DNR_RULES.saturating_sub(critical_len + compacted_allow.len());
+    if compacted_block.len() > remaining_slots {
+        compacted_block.truncate(remaining_slots);
+    }
+    // Gabungkan: critical auth (allow, prio 4) -> block rules -> allow rules
+    // sehingga pemangkasan ukuran tidak pernah mengorbankan 100% aturan pemblokiran iklan!
+    dnr_rules.extend(compacted_block);
+    dnr_rules.extend(compacted_allow);
+    // Beri ID berurutan 1..N yang unik untuk seluruh rule
+    for (idx, rule) in dnr_rules.iter_mut().enumerate() {
+        if let Some(obj) = rule.as_object_mut() {
+            obj.insert("id".to_string(), serde_json::json!((idx + 1) as u32));
         }
     }
 
@@ -907,21 +937,21 @@ pub fn build_native_sync_response(
     if let Ok(mut encoded_len) = serde_json::to_vec(&payload).map(|v| v.len()) {
         if encoded_len > SAFE_NATIVE_MSG_BYTES {
             let mut rules = payload["dnrRules"].as_array().cloned().unwrap_or_default();
-            // Pangkas secara bertahap dengan tetap memprioritaskan aturan allow/auth/exception & kustom di awal
-            while encoded_len > SAFE_NATIVE_MSG_BYTES && !rules.is_empty() {
+            // Pangkas secara bertahap dengan tetap memprioritaskan critical auth & aturan block di awal
+            while encoded_len > SAFE_NATIVE_MSG_BYTES && rules.len() > critical_len {
                 let target_len = if rules.len() > 512 {
                     let excess_ratio = (encoded_len.saturating_sub(SAFE_NATIVE_MSG_BYTES)) as f64
                         / encoded_len.max(1) as f64;
                     let drop_count = ((rules.len() as f64 * excess_ratio).ceil() as usize)
-                        .clamp(128, rules.len().saturating_sub(1));
+                        .clamp(64, rules.len().saturating_sub(critical_len + 1));
                     rules.len().saturating_sub(drop_count)
                 } else {
-                    rules.len().saturating_sub((rules.len() / 4).max(1))
+                    rules.len().saturating_sub((rules.len() / 5).max(1)).max(critical_len)
                 };
                 rules.truncate(target_len);
                 payload["dnrRules"] = serde_json::Value::Array(rules.clone());
                 encoded_len = serde_json::to_vec(&payload).map(|v| v.len()).unwrap_or(0);
-                if target_len == 0 {
+                if target_len <= critical_len {
                     break;
                 }
             }
@@ -937,6 +967,101 @@ pub fn build_native_sync_response(
     }
 
     Ok(payload)
+}
+
+/// Ekstrak domain murni dari pola urlFilter sederhana `||domain.com^` (tanpa path/wildcard/query)
+/// agar bisa digabung ke array `condition.requestDomains` (hemat ~8x ukuran JSON Native Messaging).
+fn extract_simple_anchor_domain(url_filter: &str) -> Option<String> {
+    let rest = url_filter.strip_prefix("||")?;
+    let dom = rest.strip_suffix('^').unwrap_or(rest);
+    if dom.is_empty()
+        || dom.len() > 120
+        || !dom.contains('.')
+        || dom.starts_with('.')
+        || dom.ends_with('.')
+        || dom.contains('/')
+        || dom.contains('*')
+        || dom.contains('?')
+        || dom.contains('^')
+        || dom.contains(':')
+        || dom.contains('#')
+        || !dom
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+    {
+        return None;
+    }
+    Some(dom.to_ascii_lowercase())
+}
+
+fn compact_dnr_rules_with_request_domains(
+    rules: Vec<serde_json::Value>,
+    next_id: &mut u32,
+) -> Vec<serde_json::Value> {
+    const MAX_DOMAINS_PER_BATCH: usize = 200;
+    let mut passthrough: Vec<serde_json::Value> = Vec::new();
+    let mut grouped: std::collections::BTreeMap<String, (serde_json::Value, u64, serde_json::Map<String, serde_json::Value>, Vec<String>)> =
+        std::collections::BTreeMap::new();
+    let mut seen_domains_per_group: std::collections::HashMap<String, std::collections::HashSet<String>> =
+        std::collections::HashMap::new();
+
+    for rule in rules {
+        let can_group = rule
+            .get("condition")
+            .and_then(|c| c.as_object())
+            .and_then(|cond| {
+                if cond.contains_key("initiatorDomains")
+                    || cond.contains_key("excludedInitiatorDomains")
+                    || cond.contains_key("requestDomains")
+                    || cond.contains_key("regexFilter")
+                {
+                    return None;
+                }
+                let uf = cond.get("urlFilter")?.as_str()?;
+                let dom = extract_simple_anchor_domain(uf)?;
+                let action = rule.get("action")?.clone();
+                let priority = rule.get("priority").and_then(|p| p.as_u64()).unwrap_or(1);
+                let mut template_cond = cond.clone();
+                template_cond.remove("urlFilter");
+                let key = format!(
+                    "{}|{}|{}",
+                    priority,
+                    serde_json::to_string(&action).unwrap_or_default(),
+                    serde_json::to_string(&template_cond).unwrap_or_default()
+                );
+                Some((key, dom, action, priority, template_cond))
+            });
+
+        if let Some((key, dom, action, priority, template_cond)) = can_group {
+            let seen = seen_domains_per_group.entry(key.clone()).or_default();
+            if !seen.insert(dom.clone()) {
+                continue;
+            }
+            let entry = grouped
+                .entry(key)
+                .or_insert_with(|| (action, priority, template_cond, Vec::new()));
+            entry.3.push(dom);
+        } else {
+            passthrough.push(rule);
+        }
+    }
+
+    let mut out = Vec::new();
+    for (_key, (action, priority, template_cond, domains)) in grouped {
+        for chunk in domains.chunks(MAX_DOMAINS_PER_BATCH) {
+            let mut cond = template_cond.clone();
+            cond.insert("requestDomains".to_string(), serde_json::json!(chunk));
+            out.push(serde_json::json!({
+                "id": *next_id,
+                "priority": priority,
+                "action": action,
+                "condition": serde_json::Value::Object(cond),
+            }));
+            *next_id += 1;
+        }
+    }
+    out.extend(passthrough);
+    out
 }
 
 fn is_safe_standard_css_selector(sel: &str) -> bool {
@@ -1137,6 +1262,8 @@ fn push_dnr_or_cosmetic_line(
                     | "google.co.id"
                     | "facebook.com"
                     | "instagram.com"
+                    | "pinterest.com"
+                    | "id.pinterest.com"
             )
         };
         for raw_dom in doms.split(',') {
@@ -1159,6 +1286,10 @@ fn push_dnr_or_cosmetic_line(
                 continue;
             }
             if let Some(prefix) = d.strip_suffix(".*") {
+                // Jangan sisipkan selektor raw `a[href*="&epik="]` pada Pinterest karena meninggalkan kotak putih kosong
+                if prefix.contains("pinterest") && sel.contains("epik=") {
+                    continue;
+                }
                 for tld in [
                     "com", "co.id", "id", "my", "how", "ing", "org", "net", "info", "site", "top",
                     "watch", "tv", "cc",
@@ -1184,6 +1315,9 @@ fn push_dnr_or_cosmetic_line(
                 }
             } else if !d.contains('*') {
                 let normalized = d.strip_prefix("www.").unwrap_or(&d).to_string();
+                if normalized.contains("pinterest.") && sel.contains("epik=") {
+                    continue;
+                }
                 if domain_cosmetics.len() >= 4000
                     && !domain_cosmetics.contains_key(&normalized)
                     && !is_priority_domain(&normalized)
@@ -1346,7 +1480,6 @@ fn push_dnr_or_cosmetic_line(
                     | "cname"
                     | "inline-script"
                     | "inline-font"
-                    | "all"
             ) || lower.starts_with("csp=")
                 || lower.starts_with("replace=")
                 || lower.starts_with("removeparam=")
@@ -1356,6 +1489,29 @@ fn push_dnr_or_cosmetic_line(
                 || lower.starts_with("method=")
             {
                 return;
+            }
+            if lower == "all" {
+                if !is_domain_anchored {
+                    return;
+                }
+                for t in [
+                    "main_frame",
+                    "sub_frame",
+                    "script",
+                    "image",
+                    "stylesheet",
+                    "xmlhttprequest",
+                    "media",
+                    "font",
+                    "ping",
+                    "websocket",
+                    "other",
+                ] {
+                    if !include_types.contains(&t) {
+                        include_types.push(t);
+                    }
+                }
+                continue;
             }
             if lower == "popup" || lower == "popunder" {
                 if !is_domain_anchored {
@@ -1515,6 +1671,129 @@ mod tests {
     use crate::db::init_db;
 
     #[test]
+    fn dnr_compaction_keeps_block_rules_and_skips_pinterest_epik_raw_selector() {
+        let mut next_id = 1u32;
+        let sample = vec![
+            serde_json::json!({
+                "id": 1, "priority": 1, "action": { "type": "block" },
+                "condition": { "urlFilter": "||ads.example.com^", "resourceTypes": ["script", "image"] }
+            }),
+            serde_json::json!({
+                "id": 2, "priority": 1, "action": { "type": "block" },
+                "condition": { "urlFilter": "||track.example.net^", "resourceTypes": ["script", "image"] }
+            }),
+            serde_json::json!({
+                "id": 3, "priority": 1, "action": { "type": "block" },
+                "condition": { "urlFilter": "||ads.example.com^", "resourceTypes": ["script", "image"] }
+            }),
+        ];
+        let compacted = compact_dnr_rules_with_request_domains(sample, &mut next_id);
+        assert_eq!(compacted.len(), 1);
+        let doms = compacted[0]["condition"]["requestDomains"]
+            .as_array()
+            .expect("requestDomains");
+        assert_eq!(doms.len(), 2);
+
+        let mut cos = Vec::new();
+        let mut dom_map = std::collections::BTreeMap::new();
+        let mut dom_exc = std::collections::BTreeMap::new();
+        let mut glob_exc = std::collections::HashSet::new();
+        let mut ghide = Vec::new();
+        let mut dnr = Vec::new();
+        push_dnr_or_cosmetic_line(
+            "pinterest.com##a[href*=\"&epik=\"]",
+            true,
+            100,
+            100,
+            80,
+            &mut cos,
+            &mut dom_map,
+            &mut dom_exc,
+            &mut glob_exc,
+            &mut ghide,
+            &mut dnr,
+            &mut next_id,
+            None,
+        );
+        assert!(
+            dom_map.get("pinterest.com").is_none(),
+            "raw epik selector must be skipped on Pinterest"
+        );
+        push_dnr_or_cosmetic_line(
+            "||evil-pop.example^$all",
+            true,
+            100,
+            100,
+            80,
+            &mut cos,
+            &mut dom_map,
+            &mut dom_exc,
+            &mut glob_exc,
+            &mut ghide,
+            &mut dnr,
+            &mut next_id,
+            None,
+        );
+        assert_eq!(dnr.len(), 1, "$all rule must be converted to DNR block rule");
+        let rtypes = dnr[0]["condition"]["resourceTypes"].as_array().unwrap();
+        assert!(rtypes.iter().any(|v| v == "main_frame"));
+    }
+
+    #[test]
+    fn browser_sync_payload_includes_thousands_of_blocked_domains_under_1mib() {
+        let dir = std::env::temp_dir().join(format!(
+            "omniblock_dnr_sync_test_{}",
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache_dir = dir.join("filter_cache");
+        let conn = init_db(&dir.join("omniblock.db")).expect("db");
+        crate::engine::seed_bundled_uassets(&conn, None, &cache_dir).expect("seed");
+        drop(conn);
+
+        let payload = build_native_sync_response(&dir, b"{}").expect("payload");
+        let encoded = serde_json::to_vec(&payload).expect("json");
+        assert!(
+            encoded.len() < 1_048_576,
+            "Native sync payload exceeded 1 MiB: {} bytes",
+            encoded.len()
+        );
+        let rules = payload["dnrRules"].as_array().expect("dnrRules");
+        let block_domains: usize = rules
+            .iter()
+            .filter(|r| r["action"]["type"] == "block")
+            .map(|r| {
+                r["condition"]["requestDomains"]
+                    .as_array()
+                    .map(|a| a.len())
+                    .unwrap_or(1)
+            })
+            .sum();
+        println!(
+            "[SYNC STATS] total_rules={} block_domains={} bytes={}",
+            rules.len(),
+            block_domains,
+            encoded.len()
+        );
+        assert!(
+            block_domains >= 1000,
+            "Expected >= 1000 blocked domains in Chrome DNR sync, got {block_domains} (total rules: {}, bytes: {})",
+            rules.len(),
+            encoded.len()
+        );
+        if let Some(pin) = payload["domainCosmeticMap"]
+            .get("pinterest.com")
+            .and_then(|v| v.as_array())
+        {
+            assert!(
+                !pin.iter().any(|s| s.as_str().unwrap_or("").contains("epik=")),
+                "Pinterest domainCosmeticMap must NOT contain raw epik selector"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn browser_settings_and_manual_add_work() {
         let temp = std::env::temp_dir().join(format!(
             "omniblock_browsers_{}.db",
@@ -1569,9 +1848,12 @@ mod tests {
         );
         assert_eq!(resp["syncRules"], true);
         let dnr = resp["dnrRules"].as_array().expect("dnr array");
-        assert!(dnr
-            .iter()
-            .any(|r| r["condition"]["urlFilter"] == "||ads.test.id^"));
+        assert!(dnr.iter().any(|r| {
+            r["condition"]["urlFilter"] == "||ads.test.id^"
+                || r["condition"]["requestDomains"]
+                    .as_array()
+                    .is_some_and(|arr| arr.iter().any(|v| v == "ads.test.id"))
+        }));
         let bait_rule = dnr
             .iter()
             .find(|r| r["condition"]["urlFilter"] == "||bait.example.com/ad.js")
