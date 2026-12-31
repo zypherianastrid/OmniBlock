@@ -6,7 +6,7 @@
   <p><strong>Pemblokir Iklan, Pelacak & Malware Seluruh Sistem untuk Windows 10/11 — dengan Ekstensi Pendamping Browser MV3</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0"><img src="docs/badges/release-id.svg" alt="Rilis v1.2.0" height="30" /></a>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.3.0"><img src="docs/badges/release-id.svg" alt="Rilis v1.3.0" height="30" /></a>
     <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
     <img src="docs/badges/privacy-id.svg" alt="Tanpa Telemetri" height="30" />
     <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
@@ -25,14 +25,14 @@
 
 ## Ringkasan
 
-**OmniBlock v1.2.0** adalah aplikasi desktop pemblokir iklan, pelacak, dan domain berbahaya yang **100% gratis dan offline-first** untuk **Windows 10/11 (x64)**, lengkap dengan **ekstensi pendamping browser Manifest V3** (Google Chrome, Edge, Brave, dan Firefox). Aplikasi ini menggabungkan engine filter Rust berkecepatan tinggi (`adblock`), DNS sinkhole lokal, proxy filter HTTP/HTTPS opsional dengan Root CA unik terenkripsi DPAPI, atribusi per aplikasi, manajemen multi-profil, **pembaruan otomatis (auto-update) terverifikasi SHA-256**, serta sinkronisasi Native Messaging secara real-time — **tanpa akun, tanpa langganan, dan tanpa telemetri**.
+**OmniBlock v1.3.0** adalah aplikasi desktop pemblokir iklan, pelacak, dan domain berbahaya yang **100% gratis dan offline-first** untuk **Windows 10/11 (x64)**, lengkap dengan **ekstensi pendamping browser Manifest V3** (Google Chrome, Edge, Brave, dan Firefox). Aplikasi ini menggabungkan engine filter Rust berkecepatan tinggi (`adblock`), DNS sinkhole lokal, proxy filter HTTP/HTTPS opsional dengan Root CA unik terenkripsi DPAPI, **Kontrol Orang Tua (Parental Control)** untuk memblokir Facebook, Twitter/X, dan situs dewasa Indonesia hingga internasional dengan kunci PIN, atribusi per aplikasi, manajemen multi-profil, **pembaruan otomatis (auto-update) terverifikasi SHA-256**, serta sinkronisasi Native Messaging secara real-time — **tanpa akun, tanpa langganan, dan tanpa telemetri**.
 
 ---
 
 ## Unduh
 
-- **Rilis Terbaru:** [`OmniBlock_1.2.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0) (Windows 10/11 64-bit, Installer NSIS)
-- **Checksum:** Tersedia sebagai `OmniBlock_1.2.0_x64-setup.exe.sha256` di halaman Releases.
+- **Rilis Terbaru:** [`OmniBlock_1.3.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.3.0) (Windows 10/11 64-bit, Installer NSIS)
+- **Checksum:** Tersedia sebagai `OmniBlock_1.3.0_x64-setup.exe.sha256` di halaman Releases.
 - **Catatan Perubahan:** Lihat [`CHANGELOG.md`](CHANGELOG.md) untuk riwayat rilis lengkap.
 - **Ekstensi Browser:** Otomatis terbundel di `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (dan `firefox`). Muat melalui Mode Pengembang (*Load unpacked*) di `chrome://extensions`.
 
@@ -50,6 +50,13 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 | :---: | :---: |
 | ![Protection](docs/screenshots/protection.png) | ![Aplikasi](docs/screenshots/apps.png) |
 
+### Kontrol Orang Tua (Mode Terang & Gelap)
+Blokir Facebook, Twitter / X, dan situs dewasa Indonesia hingga internasional dengan daftar TrustPositif ID & NSFW global, kunci PIN, daftar blokir/izin kustom, dan penguji URL.
+
+| Kontrol Orang Tua — Mode Terang | Kontrol Orang Tua — Mode Gelap |
+| :---: | :---: |
+| ![Kontrol Orang Tua Terang](docs/screenshots/parental.png) | ![Kontrol Orang Tua Gelap](docs/screenshots/parental-dark.png) |
+
 ### Browser Pendamping & Filter Lists
 | Ekstensi Browser & Sinkronisasi | Filter Lists & Editor Aturan Kustom |
 | :---: | :---: |
@@ -61,7 +68,7 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 | ![Statistik](docs/screenshots/stats.png) | ![Bantuan](docs/screenshots/help.png) |
 
 ### Pengaturan (Mode Terang & Gelap)
-| Pengaturan — Mode Terang (`Versi 1.2.0`) | Pengaturan — Mode Gelap (`Versi 1.2.0`) |
+| Pengaturan — Mode Terang (`Versi 1.3.0`) | Pengaturan — Mode Gelap (`Versi 1.3.0`) |
 | :---: | :---: |
 | ![Pengaturan Terang](docs/screenshots/settings-light.png) | ![Pengaturan Gelap](docs/screenshots/settings-dark.png) |
 
@@ -76,6 +83,12 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 
 ### Aplikasi Desktop (Windows 10/11 x64)
 - **Pemblokiran Berlapis Seluruh Sistem:** DNS sinkhole lokal (`127.0.0.1`), proxy filter HTTP/HTTPS (engine Rust `adblock` + injeksi kosmetik), Mode Sistem WinDivert opsional, dan atribusi per proses (`GetExtendedTcpTable`).
+- **Kontrol Orang Tua (Baru di v1.3.0):**
+  - Memblokir **Facebook**, **Twitter / X**, serta **situs dewasa Indonesia dan internasional** (seed offline, TLD dewasa `.porn`/`.xxx`/`.adult`/`.sex`, **TrustPositif Indonesia**, **OISD NSFW**, **HaGeZi NSFW**, **StevenBlack Porn-Only**, dan **Block List Project – Porn** opsional).
+  - Kunci **PIN 4–8 digit** opsional (SHA-256 bersalt 10.000 putaran + pembatasan percobaan).
+  - Ditegakkan di proxy lokal (`CONNECT`, HTTP, MITM dengan halaman blokir HTML mandiri), DNS sinkhole, dan ekstensi browser DNR (prioritas 3) — tetap aktif meski proteksi iklan dijeda.
+  - Editor daftar blokir/izin kustom, impor daftar multi-format (URL/berkas), dan penguji URL langsung.
+- **Klik Kanan Aplikasi Desktop Dinonaktifkan:** Menu konteks bawaan WebView2 dinonaktifkan pada antarmuka aplikasi desktop.
 - **4 Modul Perlindungan Independen:** Blokir iklan, Anti-pelacak, Domain berbahaya (malware/phishing), dan Anti-fingerprint — masing-masing dengan daftar pengecualian situs sendiri.
 - **3 Level Perlindungan:** `Standar`, `Seimbang` (rekomendasi), dan `Ketat`.
 - **Kontrol Jeda Cepat:** Jeda `15 menit`, `1 jam`, atau `Sampai restart` dengan hitung mundur & lanjut otomatis.
@@ -108,7 +121,7 @@ Ringkasan iklan diblokir, pelacak diblokir, data dihemat, aplikasi terlindungi, 
 
 ## Perbandingan dengan Kompetitor
 
-| Fitur | **OmniBlock v1.2.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| Fitur | **OmniBlock v1.3.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Pemblokiran aplikasi Windows seluruh sistem** | ✅ Ya | ❌ Hanya browser | ✅ Ya | ❌ Hanya browser | ❌ Hanya browser | ⚠️ Hanya DNS |
 | **Ekstensi Pendamping MV3** | ✅ Termasuk | ✅ MV2/Lite | ✅ Opsional | ✅ Bawaan | ✅ Ya | ❌ Tidak |

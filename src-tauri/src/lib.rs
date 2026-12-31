@@ -6,6 +6,7 @@ pub mod engine;
 pub mod error;
 pub mod icons;
 pub mod net;
+pub mod parental;
 pub mod profiles;
 pub mod safety;
 pub mod settings;
@@ -28,18 +29,21 @@ use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, Env
 
 use crate::commands::{
     add_app_exe, add_browser_exe, add_exception_cmd, apply_protection_runtime, check_update,
-    clear_notifications_cmd, clear_stats_cmd, create_profile_cmd, delete_profile_cmd,
-    download_and_install_update, export_diagnostics, export_stats_report_cmd, get_app_info,
-    get_apps, get_browser_settings, get_browsers, get_ca_status, get_custom_rules,
-    get_dashboard_stats, get_exceptions, get_filter_lists, get_notifications, get_profiles,
-    get_protection_config, get_settings, get_system_mode, get_yearly_stats,
+    clear_notifications_cmd, clear_stats_cmd, create_profile_cmd, delete_parental_list_cmd,
+    delete_profile_cmd, download_and_install_update, export_diagnostics, export_stats_report_cmd,
+    get_app_info, get_apps, get_browser_settings, get_browsers, get_ca_status, get_custom_rules,
+    get_dashboard_stats, get_exceptions, get_filter_lists, get_notifications, get_parental_state,
+    get_profiles, get_protection_config, get_settings, get_system_mode, get_yearly_stats,
     grant_app_permission_cmd, import_filter_list_file, import_filter_list_url,
-    install_browser_extension, install_ca_cert, mark_notifications_read_cmd, pause_protection,
-    remove_ca_cert, remove_exception_cmd, reset_settings, restore_network_cmd, resume_protection,
-    save_browser_settings_cmd, save_custom_rules_cmd, save_protection_config_cmd, save_settings,
-    save_system_mode_cmd, scan_apps, scan_browsers, switch_profile_cmd, sync_filter_lists,
-    test_filter_url, test_notification, toggle_app_cmd, toggle_filter_list,
-    update_all_filter_lists, update_profile_cmd, validate_rules,
+    import_parental_list_file_cmd, import_parental_list_url_cmd, install_browser_extension,
+    install_ca_cert, mark_notifications_read_cmd, pause_protection, remove_ca_cert,
+    remove_exception_cmd, remove_parental_pin_cmd, reset_settings, restore_network_cmd,
+    resume_protection, save_browser_settings_cmd, save_custom_rules_cmd, save_parental_config_cmd,
+    save_protection_config_cmd, save_settings, save_system_mode_cmd, scan_apps, scan_browsers,
+    set_parental_pin_cmd, switch_profile_cmd, sync_filter_lists, test_filter_url,
+    test_notification, test_parental_url_cmd, toggle_app_cmd, toggle_filter_list,
+    toggle_parental_list_cmd, update_all_filter_lists, update_all_parental_lists_cmd,
+    update_profile_cmd, validate_rules, verify_parental_pin_cmd,
 };
 use crate::db::init_db;
 use crate::engine::{rebuild_engine, FilterEngine};
@@ -121,6 +125,17 @@ pub fn run() {
         mark_notifications_read_cmd,
         clear_notifications_cmd,
         restore_network_cmd,
+        get_parental_state,
+        save_parental_config_cmd,
+        set_parental_pin_cmd,
+        remove_parental_pin_cmd,
+        verify_parental_pin_cmd,
+        toggle_parental_list_cmd,
+        update_all_parental_lists_cmd,
+        import_parental_list_url_cmd,
+        import_parental_list_file_cmd,
+        delete_parental_list_cmd,
+        test_parental_url_cmd,
     ]);
 
     #[cfg(debug_assertions)]
@@ -198,7 +213,9 @@ pub fn run() {
             }
             let (session_number, session_started_at) = start_new_session(&conn)?;
             let filter_cache_dir = data_dir.join("filter_cache");
+            let parental_cache_dir = data_dir.join("parental_cache");
             let _ = std::fs::create_dir_all(&filter_cache_dir);
+            let _ = std::fs::create_dir_all(&parental_cache_dir);
             crate::browsers::ensure_native_host_manifests(&data_dir);
             let resource_dir = app.path().resource_dir().ok();
             if let Err(err) = crate::engine::seed_bundled_uassets(
@@ -218,6 +235,16 @@ pub fn run() {
                 tracing::warn!("Gagal membangun engine filter awal: {err}");
             }
 
+            let parental_guard = Arc::new(crate::parental::ParentalGuard::new());
+            if let Err(err) = crate::parental::rebuild_parental_guard(
+                &conn,
+                &parental_cache_dir,
+                &parental_guard,
+            ) {
+                tracing::warn!("Gagal membangun engine parental awal: {err}");
+            }
+            let initial_parental = crate::parental::load_parental_config(&conn).ok();
+
             let ca_manager = Arc::new(CaManager::load_or_create(&ca_dir)?);
             let proxy_flags = Arc::new(RwLock::new(crate::net::proxy::ProxyRuntimeFlags::default()));
 
@@ -232,7 +259,9 @@ pub fn run() {
                 data_dir,
                 ca_dir,
                 filter_cache_dir,
+                parental_cache_dir,
                 filter_engine,
+                parental_guard,
                 ca_manager,
                 proxy_flags,
                 proxy_handle: Arc::new(Mutex::new(None)),
@@ -242,7 +271,8 @@ pub fn run() {
                 session_number,
                 session_started_at,
                 session_clock: Arc::new(Mutex::new(crate::state::SessionClock::new(
-                    initial_protection.enabled && initial_protection.paused_until.is_none(),
+                    (initial_protection.enabled && initial_protection.paused_until.is_none())
+                        || initial_parental.as_ref().is_some_and(|p| p.enabled),
                 ))),
                 pause_generation: Arc::new(AtomicU64::new(0)),
             };
@@ -272,7 +302,9 @@ pub fn run() {
                             tracing::warn!("Gagal memindai browser awal: {err}");
                         }
                     }
-                    if startup_protection.enabled && startup_protection.paused_until.is_none() {
+                    if (startup_protection.enabled && startup_protection.paused_until.is_none())
+                        || managed_state.parental_guard.is_enabled()
+                    {
                         if let Err(err) = apply_protection_runtime(
                             &handle_for_rt,
                             &managed_state,
@@ -294,6 +326,26 @@ pub fn run() {
                     true,
                 )
                 .await;
+
+                // Bila Kontrol Orang Tua aktif dan blokir dewasa dihidupkan, sinkronkan daftar yang belum terunduh.
+                let need_parental_sync = {
+                    let conn = managed.db.lock();
+                    crate::parental::load_parental_config(&conn)
+                        .map(|p| p.enabled && p.block_adult)
+                        .unwrap_or(false)
+                };
+                if need_parental_sync
+                    && crate::parental::sync_parental_lists(
+                        managed.db.clone(),
+                        managed.parental_cache_dir.clone(),
+                        managed.parental_guard.clone(),
+                        true,
+                    )
+                    .await
+                    .is_ok()
+                {
+                    let _ = startup_handle.emit("parental-updated", ());
+                }
 
                 // Cek pembaruan otomatis di latar belakang bila diaktifkan di Pengaturan.
                 let auto_update_enabled = {

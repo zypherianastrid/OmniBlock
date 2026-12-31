@@ -5,6 +5,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { HelpPage } from '@/pages/HelpPage';
 import { FilterListsPage } from '@/pages/FilterListsPage';
 import { ProtectionPage } from '@/pages/ProtectionPage';
+import { ParentalPage } from '@/pages/ParentalPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AppsPage } from '@/pages/AppsPage';
 import { BrowserPage } from '@/pages/BrowserPage';
@@ -25,7 +26,7 @@ describe('SettingsPage & HelpPage', () => {
       saving: false,
       checkingUpdate: false,
       appInfo: {
-        version: '1.2.0',
+        version: '1.3.0',
         osArch: 'windows x86_64',
         dataDir: 'C:\\Test',
         logDir: 'C:\\Test\\logs',
@@ -187,5 +188,38 @@ describe('SettingsPage & HelpPage', () => {
       expect(screen.getByRole('heading', { name: 'Profil Pengguna' })).toBeInTheDocument();
     });
     expect(screen.getByText('Gratis sepenuhnya')).toBeInTheDocument();
+  });
+
+  it('renders ParentalPage, enables blocking, and tests Facebook, X, and adult domains', async () => {
+    render(
+      <MemoryRouter>
+        <ParentalPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Kontrol Orang Tua' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('Facebook')).toBeInTheDocument();
+    expect(screen.getByText('Twitter / X')).toBeInTheDocument();
+    expect(screen.getByText('Situs dewasa (ID & Global)')).toBeInTheDocument();
+
+    const masterSwitch = screen.getByRole('switch', { name: 'Kontrol Orang Tua' });
+    fireEvent.click(masterSwitch);
+    await waitFor(() => {
+      expect(screen.getByText('Kontrol orang tua aktif')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Uji URL' }));
+    await waitFor(() => {
+      expect(screen.getByText('Uji URL kontrol orang tua')).toBeInTheDocument();
+    });
+
+    const input = screen.getByPlaceholderText('https://facebook.com atau https://x.com');
+    fireEvent.change(input, { target: { value: 'https://x.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Periksa' }));
+    await waitFor(() => {
+      expect(screen.getByText('Diblokir oleh kontrol orang tua')).toBeInTheDocument();
+    });
   });
 });

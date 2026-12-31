@@ -3,6 +3,24 @@
 All notable changes to **OmniBlock** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-12-31
+
+### Added
+- **Parental Control (`src-tauri/src/parental/`, `ParentalPage.tsx`):**
+  - Blocks **Facebook** (`facebook.com`, `fb.com`, `fb.watch`, `fbcdn.net`, `messenger.com`, `facebook.*`), **Twitter / X** (`x.com`, `twitter.com`, `t.co`, `twimg.com`, `tweetdeck.com`, `twitter.*`), and **adult websites from Indonesia to international** (offline seed list, IANA adult TLDs `.porn`/`.xxx`/`.adult`/`.sex`, and unambiguous token detection without false positives).
+  - **5 pre-configured adult blocklists** synced locally (`V14__parental_control.sql`): **TrustPositif Indonesia (Dewasa)**, **OISD NSFW (Internasional)**, **HaGeZi NSFW (Internasional)**, **StevenBlack Porn-Only**, and optional **Block List Project – Porn** — plus custom URL / local file import (plain, hosts, ABP, and dnsmasq formats).
+  - **Optional PIN lock (4–8 digits):** Salted 10,000-round SHA-256 hash with in-memory session unlock and brute-force rate limiting (5 failed attempts → 30-second cooldown).
+  - **Layered enforcement:** Enforced in local proxy (`CONNECT`, HTTP, MITM with self-contained HTML block page in light/dark & ID/EN), local DNS sinkhole, and browser extension DNR rules (priority 3 block / priority 4 allowlist) — stays active even if ad protection is paused.
+  - **Custom Blocklist / Allowlist editor** and interactive **URL Tester**.
+- **Desktop right-click disabled (`src/main.tsx`):** Prevented native WebView2 context menu on right-click across the desktop app interface.
+
+### Changed
+- Bumped application, Settings fallback, Rust backend, frontend fixtures, badges, READMEs, and Chromium/Firefox MV3 extensions from `1.2.0` → `1.3.0`.
+- Added Parental Control screenshots and refreshed Settings (Light & Dark) screenshots showing **v1.3.0**.
+- Rebuilt Windows x64 NSIS installer (`OmniBlock_1.3.0_x64-setup.exe`).
+
+---
+
 ## [1.2.0] — 2026-12-20
 
 ### Added

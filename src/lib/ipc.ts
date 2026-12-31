@@ -268,6 +268,63 @@ export interface YearlyStats {
   topDomains: DomainStat[];
 }
 
+export interface ParentalConfigView {
+  enabled: boolean;
+  blockFacebook: boolean;
+  blockTwitterX: boolean;
+  blockAdult: boolean;
+  pinEnabled: boolean;
+  customBlockDomains: string;
+  allowDomains: string;
+  updatedAt: string;
+}
+
+export interface ParentalConfigInput {
+  enabled: boolean;
+  blockFacebook: boolean;
+  blockTwitterX: boolean;
+  blockAdult: boolean;
+  customBlockDomains: string;
+  allowDomains: string;
+}
+
+export interface ParentalListEntry {
+  id: string;
+  name: string;
+  region: 'id' | 'global' | string;
+  description: string;
+  url: string;
+  enabled: boolean;
+  domainCount: number;
+  updatedAt: string | null;
+  isCustom: boolean;
+}
+
+export interface ParentalStateSnapshot {
+  config: ParentalConfigView;
+  lists: ParentalListEntry[];
+  activeAdultDomains: number;
+  activeSocialDomains: number;
+  seedCount: number;
+  blockedToday: number;
+  blockedTotal: number;
+  pinLockedSeconds: number;
+}
+
+export interface ParentalListSyncSummary {
+  updatedCount: number;
+  unchangedCount: number;
+  failedCount: number;
+  totalActiveDomains: number;
+}
+
+export interface ParentalUrlCheckResult {
+  blocked: boolean;
+  category: string | null;
+  reason: string | null;
+  matchedRule: string | null;
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   launchOnStartup: true,
   notificationsEnabled: true,
@@ -365,8 +422,8 @@ let browserSystemMode: SystemModeConfig = {
 };
 
 const VISUAL_FIXTURE_BROWSERS: BrowserEntry[] = [
-  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true },
-  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true },
+  { id: 'chrome', name: 'Chrome', family: 'chromium', exePath: '', extensionInstalled: true, extensionVersion: '1.3.0', nativeHostRegistered: true },
+  { id: 'firefox', name: 'Firefox', family: 'firefox', exePath: '', extensionInstalled: true, extensionVersion: '1.3.0', nativeHostRegistered: true },
   { id: 'edge', name: 'Edge', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
   { id: 'brave', name: 'Brave', family: 'chromium', exePath: '', extensionInstalled: false, extensionVersion: null, nativeHostRegistered: false },
 ];
@@ -381,6 +438,176 @@ const VISUAL_FIXTURE_PROFILES: Profile[] = [
 ];
 let browserProfilesState: Profile[] = VISUAL_FIXTURE_PROFILES.map((p) => ({ ...p }));
 let browserActiveProfileId = 'personal';
+
+const PREVIEW_PARENTAL_SEED_COUNT = 342;
+let browserParentalPin = '';
+let browserParentalConfig: ParentalConfigView = {
+  enabled: false,
+  blockFacebook: true,
+  blockTwitterX: true,
+  blockAdult: true,
+  pinEnabled: false,
+  customBlockDomains: '',
+  allowDomains: '',
+  updatedAt: new Date().toISOString(),
+};
+let browserParentalLists: ParentalListEntry[] = [
+  {
+    id: 'trustpositif-id-porn',
+    name: 'TrustPositif Indonesia (Dewasa)',
+    region: 'id',
+    description: 'Kompilasi database TrustPositif Komdigi untuk domain dewasa Indonesia dan lokal',
+    url: 'https://raw.githubusercontent.com/alsyundawy/TrustPositif/main/alsyundawy_porn_v2.txt',
+    enabled: true,
+    domainCount: 0,
+    updatedAt: null,
+    isCustom: false,
+  },
+  {
+    id: 'oisd-nsfw',
+    name: 'OISD NSFW (Internasional)',
+    region: 'global',
+    description: 'Daftar global situs dewasa terkurasi minim salah blokir (format ABP)',
+    url: 'https://nsfw.oisd.nl/',
+    enabled: true,
+    domainCount: 0,
+    updatedAt: null,
+    isCustom: false,
+  },
+  {
+    id: 'hagezi-nsfw',
+    name: 'HaGeZi NSFW (Internasional)',
+    region: 'global',
+    description: 'Daftar pemblokiran konten dewasa internasional oleh HaGeZi melalui jsDelivr CDN',
+    url: 'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/nsfw.txt',
+    enabled: true,
+    domainCount: 0,
+    updatedAt: null,
+    isCustom: false,
+  },
+  {
+    id: 'stevenblack-porn',
+    name: 'StevenBlack Porn-Only',
+    region: 'global',
+    description: 'Daftar hosts domain dewasa internasional oleh StevenBlack',
+    url: 'https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts',
+    enabled: true,
+    domainCount: 0,
+    updatedAt: null,
+    isCustom: false,
+  },
+  {
+    id: 'blocklistproject-porn',
+    name: 'Block List Project – Porn',
+    region: 'global',
+    description: 'Daftar tambahan skala besar situs dewasa internasional (±26 MB)',
+    url: 'https://raw.githubusercontent.com/blocklistproject/Lists/master/porn.txt',
+    enabled: false,
+    domainCount: 0,
+    updatedAt: null,
+    isCustom: false,
+  },
+];
+
+function computePreviewParentalSnapshot(): ParentalStateSnapshot {
+  const listSum = browserParentalConfig.enabled && browserParentalConfig.blockAdult
+    ? browserParentalLists.filter((l) => l.enabled).reduce((acc, l) => acc + l.domainCount, 0)
+    : 0;
+  const activeAdult = browserParentalConfig.enabled && browserParentalConfig.blockAdult
+    ? PREVIEW_PARENTAL_SEED_COUNT + listSum
+    : 0;
+  const activeSocial = browserParentalConfig.enabled
+    ? (browserParentalConfig.blockFacebook ? 21 : 0) + (browserParentalConfig.blockTwitterX ? 23 : 0)
+    : 0;
+  return {
+    config: { ...browserParentalConfig },
+    lists: browserParentalLists.map((l) => ({ ...l })),
+    activeAdultDomains: activeAdult,
+    activeSocialDomains: activeSocial,
+    seedCount: PREVIEW_PARENTAL_SEED_COUNT,
+    blockedToday: 0,
+    blockedTotal: 0,
+    pinLockedSeconds: 0,
+  };
+}
+
+function previewCheckParentalPin(suppliedPin?: string | null) {
+  if (!browserParentalConfig.pinEnabled) return;
+  if (!suppliedPin || suppliedPin.trim() !== browserParentalPin) {
+    throw new Error('PIN orang tua tidak sesuai');
+  }
+}
+
+function previewCheckParentalUrl(raw: string): ParentalUrlCheckResult {
+  if (!browserParentalConfig.enabled) {
+    return { blocked: false, category: null, reason: null, matchedRule: null };
+  }
+  let host = raw.trim().toLowerCase();
+  if (host.includes('://')) {
+    try {
+      host = new URL(host).hostname.toLowerCase();
+    } catch {
+      return { blocked: false, category: null, reason: null, matchedRule: null };
+    }
+  } else {
+    host = host.split('/')[0] ?? host;
+  }
+  host = host.replace(/\.$/, '');
+  const splitDomains = (txt: string) =>
+    txt
+      .split(/[\r\n,]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+  const matches = (d: string) => host === d || host.endsWith(`.${d}`);
+
+  if (splitDomains(browserParentalConfig.allowDomains).some(matches)) {
+    return { blocked: false, category: null, reason: null, matchedRule: null };
+  }
+  const customHit = splitDomains(browserParentalConfig.customBlockDomains).find(matches);
+  if (customHit) {
+    return {
+      blocked: true,
+      category: 'custom',
+      reason: 'Daftar blokir kustom orang tua',
+      matchedRule: customHit,
+    };
+  }
+  if (
+    browserParentalConfig.blockFacebook &&
+    ['facebook.com', 'fb.com', 'fb.watch', 'fbcdn.net', 'messenger.com', 'facebook.co.id'].some(matches)
+  ) {
+    return {
+      blocked: true,
+      category: 'facebook',
+      reason: 'Media sosial Facebook diblokir',
+      matchedRule: 'facebook.com',
+    };
+  }
+  if (
+    browserParentalConfig.blockTwitterX &&
+    ['x.com', 'twitter.com', 't.co', 'twimg.com', 'tweetdeck.com'].some(matches)
+  ) {
+    return {
+      blocked: true,
+      category: 'twitter_x',
+      reason: 'Media sosial Twitter / X diblokir',
+      matchedRule: 'x.com / twitter.com',
+    };
+  }
+  if (
+    browserParentalConfig.blockAdult &&
+    (['.porn', '.xxx', '.adult', '.sex'].some((tld) => host.endsWith(tld)) ||
+      ['pornhub.com', 'xvideos.com', 'xnxx.com', 'xhamster.com', 'bokep.id', 'nekopoi.care'].some(matches))
+  ) {
+    return {
+      blocked: true,
+      category: 'adult',
+      reason: 'Situs dewasa (ID & Internasional) diblokir',
+      matchedRule: host,
+    };
+  }
+  return { blocked: false, category: null, reason: null, matchedRule: null };
+}
 
 const VISUAL_FIXTURE_YEARLY: YearlyStats = {
   year: 2026,
@@ -593,7 +820,7 @@ export const ipc = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        version: '1.2.0',
+        version: '1.3.0',
         osArch: 'windows x86_64',
         dataDir: '%LOCALAPPDATA%\\OmniBlock',
         logDir: '%LOCALAPPDATA%\\OmniBlock\\logs',
@@ -623,10 +850,10 @@ export const ipc = {
     if (!isTauriRuntime()) {
       return {
         status: 'up_to_date',
-        currentVersion: '1.2.0',
-        latestVersion: '1.2.0',
-        releaseUrl: 'https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0',
-        message: 'Anda memakai versi terbaru (v1.2.0).',
+        currentVersion: '1.3.0',
+        latestVersion: '1.3.0',
+        releaseUrl: 'https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.3.0',
+        message: 'Anda memakai versi terbaru (v1.3.0).',
       };
     }
     return invoke<UpdateCheckResult>('check_update');
@@ -959,7 +1186,7 @@ export const ipc = {
     if (!isTauriRuntime()) {
       browserListState = browserListState.map((b) =>
         b.id === id
-          ? { ...b, extensionInstalled: true, extensionVersion: '1.2.0', nativeHostRegistered: true }
+          ? { ...b, extensionInstalled: true, extensionVersion: '1.3.0', nativeHostRegistered: true }
           : b,
       );
       const browser = browserListState.find((b) => b.id === id) ?? browserListState[0]!;
@@ -1090,5 +1317,210 @@ export const ipc = {
       return browserProtection;
     }
     return invoke<ProtectionConfig>('restore_network_cmd');
+  },
+
+  async getParentalState(): Promise<ParentalStateSnapshot> {
+    if (!isTauriRuntime()) {
+      return computePreviewParentalSnapshot();
+    }
+    return invoke<ParentalStateSnapshot>('get_parental_state');
+  },
+
+  async saveParentalConfig(
+    config: ParentalConfigInput,
+    pin?: string | null,
+  ): Promise<ParentalStateSnapshot> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(pin);
+      browserParentalConfig = {
+        ...browserParentalConfig,
+        ...config,
+        updatedAt: new Date().toISOString(),
+      };
+      return computePreviewParentalSnapshot();
+    }
+    return invoke<ParentalStateSnapshot>('save_parental_config_cmd', {
+      config,
+      pin: pin ?? null,
+    });
+  },
+
+  async setParentalPin(
+    currentPin: string | null,
+    newPin: string,
+  ): Promise<ParentalConfigView> {
+    if (!isTauriRuntime()) {
+      if (browserParentalConfig.pinEnabled) {
+        previewCheckParentalPin(currentPin);
+      }
+      if (!/^\d{4,8}$/.test(newPin.trim())) {
+        throw new Error('PIN harus berupa 4 hingga 8 digit angka');
+      }
+      browserParentalPin = newPin.trim();
+      browserParentalConfig = {
+        ...browserParentalConfig,
+        pinEnabled: true,
+        updatedAt: new Date().toISOString(),
+      };
+      return { ...browserParentalConfig };
+    }
+    return invoke<ParentalConfigView>('set_parental_pin_cmd', {
+      currentPin: currentPin ?? null,
+      newPin,
+    });
+  },
+
+  async removeParentalPin(currentPin: string): Promise<ParentalConfigView> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(currentPin);
+      browserParentalPin = '';
+      browserParentalConfig = {
+        ...browserParentalConfig,
+        pinEnabled: false,
+        updatedAt: new Date().toISOString(),
+      };
+      return { ...browserParentalConfig };
+    }
+    return invoke<ParentalConfigView>('remove_parental_pin_cmd', { currentPin });
+  },
+
+  async verifyParentalPin(pin: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      if (!browserParentalConfig.pinEnabled) return true;
+      return pin.trim() === browserParentalPin;
+    }
+    return invoke<boolean>('verify_parental_pin_cmd', { pin });
+  },
+
+  async toggleParentalList(
+    id: string,
+    enabled: boolean,
+    pin?: string | null,
+  ): Promise<ParentalStateSnapshot> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(pin);
+      browserParentalLists = browserParentalLists.map((l) =>
+        l.id === id ? { ...l, enabled } : l,
+      );
+      return computePreviewParentalSnapshot();
+    }
+    return invoke<ParentalStateSnapshot>('toggle_parental_list_cmd', {
+      id,
+      enabled,
+      pin: pin ?? null,
+    });
+  },
+
+  async updateAllParentalLists(): Promise<ParentalListSyncSummary> {
+    if (!isTauriRuntime()) {
+      const now = new Date().toISOString();
+      const fakeCounts: Record<string, number> = {
+        'trustpositif-id-porn': 284510,
+        'oisd-nsfw': 511211,
+        'hagezi-nsfw': 309931,
+        'stevenblack-porn': 89420,
+        'blocklistproject-porn': 620180,
+      };
+      let updated = 0;
+      browserParentalLists = browserParentalLists.map((l) => {
+        if (!l.enabled) return l;
+        updated += 1;
+        return { ...l, domainCount: fakeCounts[l.id] ?? l.domainCount, updatedAt: now };
+      });
+      const snap = computePreviewParentalSnapshot();
+      return {
+        updatedCount: updated,
+        unchangedCount: 0,
+        failedCount: 0,
+        totalActiveDomains: snap.activeAdultDomains + snap.activeSocialDomains,
+      };
+    }
+    return invoke<ParentalListSyncSummary>('update_all_parental_lists_cmd');
+  },
+
+  async importParentalListUrl(payload: {
+    name: string;
+    region: string;
+    description: string;
+    url: string;
+    pin?: string | null;
+  }): Promise<ParentalListEntry> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(payload.pin);
+      const entry: ParentalListEntry = {
+        id: `parental-custom-${Date.now()}`,
+        name: payload.name,
+        region: payload.region === 'id' ? 'id' : 'global',
+        description: payload.description,
+        url: payload.url,
+        enabled: true,
+        domainCount: 120,
+        updatedAt: new Date().toISOString(),
+        isCustom: true,
+      };
+      browserParentalLists = [...browserParentalLists, entry];
+      return entry;
+    }
+    return invoke<ParentalListEntry>('import_parental_list_url_cmd', {
+      name: payload.name,
+      region: payload.region,
+      description: payload.description,
+      url: payload.url,
+      pin: payload.pin ?? null,
+    });
+  },
+
+  async importParentalListFile(payload: {
+    name: string;
+    region: string;
+    description: string;
+    filePath: string;
+    pin?: string | null;
+  }): Promise<ParentalListEntry> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(payload.pin);
+      const entry: ParentalListEntry = {
+        id: `parental-custom-${Date.now()}`,
+        name: payload.name,
+        region: payload.region === 'id' ? 'id' : 'global',
+        description: payload.description,
+        url: payload.filePath,
+        enabled: true,
+        domainCount: 45,
+        updatedAt: new Date().toISOString(),
+        isCustom: true,
+      };
+      browserParentalLists = [...browserParentalLists, entry];
+      return entry;
+    }
+    return invoke<ParentalListEntry>('import_parental_list_file_cmd', {
+      name: payload.name,
+      region: payload.region,
+      description: payload.description,
+      filePath: payload.filePath,
+      pin: payload.pin ?? null,
+    });
+  },
+
+  async deleteParentalList(
+    id: string,
+    pin?: string | null,
+  ): Promise<ParentalStateSnapshot> {
+    if (!isTauriRuntime()) {
+      previewCheckParentalPin(pin);
+      browserParentalLists = browserParentalLists.filter((l) => l.id !== id);
+      return computePreviewParentalSnapshot();
+    }
+    return invoke<ParentalStateSnapshot>('delete_parental_list_cmd', {
+      id,
+      pin: pin ?? null,
+    });
+  },
+
+  async testParentalUrl(url: string): Promise<ParentalUrlCheckResult> {
+    if (!isTauriRuntime()) {
+      return previewCheckParentalUrl(url);
+    }
+    return invoke<ParentalUrlCheckResult>('test_parental_url_cmd', { url });
   },
 };

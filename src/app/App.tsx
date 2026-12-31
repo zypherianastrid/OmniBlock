@@ -9,6 +9,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { HelpPage } from '@/pages/HelpPage';
 import { FilterListsPage } from '@/pages/FilterListsPage';
 import { ProtectionPage } from '@/pages/ProtectionPage';
+import { ParentalPage } from '@/pages/ParentalPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AppsPage } from '@/pages/AppsPage';
 import { BrowserPage } from '@/pages/BrowserPage';
@@ -19,6 +20,7 @@ import { useProtectionStore } from '@/features/protection/store';
 import { useAppsStore } from '@/features/apps/store';
 import { useStatsStore } from '@/features/stats/store';
 import { useFiltersStore } from '@/features/filters/store';
+import { useParentalStore } from '@/features/parental/store';
 import { isTauriRuntime, type UpdateCheckResult } from '@/lib/ipc';
 
 function useGlobalRealtimeSync() {
@@ -75,6 +77,15 @@ function useGlobalRealtimeSync() {
         if (disposed) fn();
         else unlisteners.push(fn);
       });
+      void listen('parental-updated', () => {
+        if (!disposed) {
+          void useParentalStore.getState().refresh();
+          scheduleSync();
+        }
+      }).then((fn) => {
+        if (disposed) fn();
+        else unlisteners.push(fn);
+      });
       void listen<UpdateCheckResult>('omniblock://update-available', (event) => {
         if (!disposed && event.payload) {
           useSettingsStore.getState().setUpdateResult(event.payload);
@@ -125,6 +136,7 @@ export function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/protection" element={<ProtectionPage />} />
+              <Route path="/parental" element={<ParentalPage />} />
               <Route path="/apps" element={<AppsPage />} />
               <Route path="/browser" element={<BrowserPage />} />
               <Route path="/filter-lists" element={<FilterListsPage />} />

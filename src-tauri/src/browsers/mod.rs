@@ -604,9 +604,12 @@ pub fn build_native_sync_response(
     let settings = load_settings(&conn)?;
     let browser_cfg = load_browser_settings(&conn)?;
     let prot = load_protection_config(&conn)?;
+    let parental_active = crate::parental::load_parental_config(&conn)
+        .map(|p| p.enabled)
+        .unwrap_or(false);
     let is_active = prot.enabled && prot.paused_until.is_none();
 
-    if !is_active || !browser_cfg.sync_rules {
+    if (!is_active && !parental_active) || !browser_cfg.sync_rules {
         return Ok(serde_json::json!({
             "enabled": false,
             "syncRules": browser_cfg.sync_rules,
@@ -731,6 +734,39 @@ pub fn build_native_sync_response(
             }
         }));
         next_id += 1;
+    }
+
+    // Aturan Parental Control prioritas 3 (mengatasi unbreak/allow umum) + allowlist orang tua prioritas 4
+    if parental_active {
+        let (p_block, p_allow) = crate::parental::collect_parental_dnr_domains(&conn);
+        if !p_allow.is_empty() {
+            for chunk in p_allow.chunks(200) {
+                dnr_rules.push(serde_json::json!({
+                    "id": next_id,
+                    "priority": 4,
+                    "action": { "type": "allow" },
+                    "condition": {
+                        "requestDomains": chunk,
+                        "resourceTypes": ["main_frame", "sub_frame", "script", "xmlhttprequest", "image", "media", "websocket", "other"]
+                    }
+                }));
+                next_id += 1;
+            }
+        }
+        if !p_block.is_empty() {
+            for chunk in p_block.chunks(200) {
+                dnr_rules.push(serde_json::json!({
+                    "id": next_id,
+                    "priority": 3,
+                    "action": { "type": "block" },
+                    "condition": {
+                        "requestDomains": chunk,
+                        "resourceTypes": ["main_frame", "sub_frame", "script", "xmlhttprequest", "image", "media", "websocket", "other"]
+                    }
+                }));
+                next_id += 1;
+            }
+        }
     }
 
     if let Ok(exceptions) = list_exceptions(&conn, &settings.active_profile_id) {
@@ -946,7 +982,10 @@ pub fn build_native_sync_response(
                         .clamp(64, rules.len().saturating_sub(critical_len + 1));
                     rules.len().saturating_sub(drop_count)
                 } else {
-                    rules.len().saturating_sub((rules.len() / 5).max(1)).max(critical_len)
+                    rules
+                        .len()
+                        .saturating_sub((rules.len() / 5).max(1))
+                        .max(critical_len)
                 };
                 rules.truncate(target_len);
                 payload["dnrRules"] = serde_json::Value::Array(rules.clone());
@@ -1000,10 +1039,18 @@ fn compact_dnr_rules_with_request_domains(
 ) -> Vec<serde_json::Value> {
     const MAX_DOMAINS_PER_BATCH: usize = 200;
     let mut passthrough: Vec<serde_json::Value> = Vec::new();
-    let mut grouped: std::collections::BTreeMap<String, (serde_json::Value, u64, serde_json::Map<String, serde_json::Value>, Vec<String>)> =
+    type GroupedDnrValue = (
+        serde_json::Value,
+        u64,
+        serde_json::Map<String, serde_json::Value>,
+        Vec<String>,
+    );
+    let mut grouped: std::collections::BTreeMap<String, GroupedDnrValue> =
         std::collections::BTreeMap::new();
-    let mut seen_domains_per_group: std::collections::HashMap<String, std::collections::HashSet<String>> =
-        std::collections::HashMap::new();
+    let mut seen_domains_per_group: std::collections::HashMap<
+        String,
+        std::collections::HashSet<String>,
+    > = std::collections::HashMap::new();
 
     for rule in rules {
         let can_group = rule
@@ -1734,7 +1781,11 @@ mod tests {
             &mut next_id,
             None,
         );
-        assert_eq!(dnr.len(), 1, "$all rule must be converted to DNR block rule");
+        assert_eq!(
+            dnr.len(),
+            1,
+            "$all rule must be converted to DNR block rule"
+        );
         let rtypes = dnr[0]["condition"]["resourceTypes"].as_array().unwrap();
         assert!(rtypes.iter().any(|v| v == "main_frame"));
     }
@@ -1786,7 +1837,8 @@ mod tests {
             .and_then(|v| v.as_array())
         {
             assert!(
-                !pin.iter().any(|s| s.as_str().unwrap_or("").contains("epik=")),
+                !pin.iter()
+                    .any(|s| s.as_str().unwrap_or("").contains("epik=")),
                 "Pinterest domainCosmeticMap must NOT contain raw epik selector"
             );
         }

@@ -5,6 +5,7 @@ use omniblock_lib::db::init_db;
 use omniblock_lib::engine::{rebuild_engine, seed_bundled_uassets, FilterEngine};
 use omniblock_lib::net::ca::CaManager;
 use omniblock_lib::net::proxy::{start_proxy, ProxyRuntimeFlags};
+use omniblock_lib::parental::ParentalGuard;
 
 #[tokio::test]
 #[ignore]
@@ -43,6 +44,7 @@ async fn run_live_proxy_for_playwright_e2e() {
 
     let handle = start_proxy(
         engine,
+        Arc::new(ParentalGuard::new()),
         ca_manager,
         flags,
         Arc::new(|_cat, _dom, _app, _exe, _blocked, _bytes| {}),

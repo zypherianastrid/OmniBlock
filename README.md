@@ -6,7 +6,7 @@
   <p><strong>System-wide Ad, Tracker & Malware Blocker for Windows 10/11 — with MV3 Browser Companion Extension</strong></p>
 
   <p>
-    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0"><img src="docs/badges/release.svg" alt="Release v1.2.0" height="30" /></a>
+    <a href="https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.3.0"><img src="docs/badges/release.svg" alt="Release v1.3.0" height="30" /></a>
     <img src="docs/badges/platform.svg" alt="Windows 10/11 x64" height="30" />
     <img src="docs/badges/privacy.svg" alt="Zero Telemetry" height="30" />
     <img src="docs/badges/stack.svg" alt="Tauri 2 · Rust · React 19" height="30" />
@@ -25,14 +25,14 @@
 
 ## Overview
 
-**OmniBlock v1.2.0** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, per-app traffic attribution, multi-profile management, built-in SHA-256 verified **auto-update**, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
+**OmniBlock v1.3.0** is a free, offline-first desktop ad, tracker, and malware blocker for **Windows 10/11 (x64)** paired with a **Manifest V3 browser companion extension** (Google Chrome, Edge, Brave, and Firefox). It combines a fast Rust filtering engine (`adblock`), local DNS sinkhole, optional HTTP/HTTPS filtering proxy with DPAPI-encrypted per-install Root CA, **Parental Control** (Facebook, Twitter/X, and Indonesian + international adult website blocking with PIN lock), per-app traffic attribution, multi-profile management, built-in SHA-256 verified **auto-update**, and real-time Native Messaging synchronization — with **zero accounts, zero subscriptions, and zero telemetry**.
 
 ---
 
 ## Download
 
-- **Latest Release:** [`OmniBlock_1.2.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.2.0) (Windows 10/11 64-bit, NSIS Installer)
-- **Checksums:** Included as `OmniBlock_1.2.0_x64-setup.exe.sha256` in the release assets.
+- **Latest Release:** [`OmniBlock_1.3.0_x64-setup.exe`](https://github.com/zypherianastrid/OmniBlock/releases/tag/v1.3.0) (Windows 10/11 64-bit, NSIS Installer)
+- **Checksums:** Included as `OmniBlock_1.3.0_x64-setup.exe.sha256` in the release assets.
 - **Changelog:** See [`CHANGELOG.md`](CHANGELOG.md) for full release notes.
 - **Browser Extension:** Bundled automatically in `%LOCALAPPDATA%\OmniBlock\resources\extension\chromium` (and `firefox`). Load via Developer Mode (*Load unpacked*) from `chrome://extensions`.
 
@@ -50,6 +50,13 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 | :---: | :---: |
 | ![Protection](docs/screenshots/protection.png) | ![Apps](docs/screenshots/apps.png) |
 
+### Parental Control (Light & Dark Themes)
+Block Facebook, Twitter / X, and Indonesian + international adult websites with TrustPositif ID & global NSFW lists, PIN lock, custom blocklist/allowlist, and live URL tester.
+
+| Parental Control — Light Mode | Parental Control — Dark Mode |
+| :---: | :---: |
+| ![Parental Control Light](docs/screenshots/parental.png) | ![Parental Control Dark](docs/screenshots/parental-dark.png) |
+
 ### Browser Companion & Filter Lists
 | Browser Extension & Sync | Filter Lists & Custom Rules Editor |
 | :---: | :---: |
@@ -61,7 +68,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 | ![Statistics](docs/screenshots/stats.png) | ![Help](docs/screenshots/help.png) |
 
 ### Settings (Light & Dark Themes)
-| Settings — Light Mode (`Version 1.2.0`) | Settings — Dark Mode (`Version 1.2.0`) |
+| Settings — Light Mode (`Version 1.3.0`) | Settings — Dark Mode (`Version 1.3.0`) |
 | :---: | :---: |
 | ![Settings Light](docs/screenshots/settings-light.png) | ![Settings Dark](docs/screenshots/settings-dark.png) |
 
@@ -76,6 +83,12 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 
 ### Desktop App (Windows 10/11 x64)
 - **Layered System-Wide Blocking:** Local DNS sinkhole (`127.0.0.1`), HTTP/HTTPS filtering proxy (Rust `adblock` engine + cosmetic injection), optional WinDivert system mode, and per-process attribution (`GetExtendedTcpTable`).
+- **Parental Control (New in v1.3.0):**
+  - Blocks **Facebook**, **Twitter / X**, and **Indonesian + international adult websites** (offline seed, IANA adult TLDs `.porn`/`.xxx`/`.adult`/`.sex`, **TrustPositif Indonesia**, **OISD NSFW**, **HaGeZi NSFW**, **StevenBlack Porn-Only**, and optional **Block List Project – Porn**).
+  - Optional **4–8 digit PIN lock** (salted 10,000-round SHA-256 + brute-force cooldown).
+  - Enforced across local proxy (`CONNECT`, HTTP, MITM with standalone HTML block page), local DNS sinkhole, and browser extension DNR (priority 3) — stays active even if ad protection is paused.
+  - Custom Blocklist/Allowlist editor, multi-format list import (URL/file), and live URL tester.
+- **Desktop Context Menu Disabled:** Native right-click browser menu is disabled inside the desktop app UI.
 - **4 Independent Protection Modules:** Ad blocking, Anti-tracker, Malware & phishing protection, and Anti-fingerprint — each with its own per-site exception list.
 - **3 Protection Levels:** `Standard`, `Balanced` (recommended), and `Strict`.
 - **Pause Controls:** Quick pause for `15 minutes`, `1 hour`, or `Until restart` with automatic countdown & resume.
@@ -108,7 +121,7 @@ Overview of ads blocked, trackers blocked, data saved, protected apps, weekly ac
 
 ## Comparison with Competitors
 
-| Feature | **OmniBlock v1.2.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
+| Feature | **OmniBlock v1.3.0** | uBlock Origin | AdGuard Desktop | Brave Shields | Adblock Plus | Pi-hole |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **System-wide Windows app blocking** | ✅ Yes | ❌ Browser only | ✅ Yes | ❌ Browser only | ❌ Browser only | ⚠️ DNS only |
 | **MV3 Browser Companion Extension** | ✅ Included | ✅ MV2/Lite | ✅ Optional | ✅ Built-in | ✅ Yes | ❌ No |

@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use crate::engine::FilterEngine;
 use crate::error::OmniBlockError;
+use crate::parental::ParentalGuard;
 
 pub struct DnsSinkholeHandle {
     pub port: u16,
@@ -27,9 +28,12 @@ impl DnsSinkholeHandle {
     }
 }
 
+pub type DnsBlockCallback = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 pub fn start_dns_sinkhole(
     filter_engine: Arc<FilterEngine>,
-    on_block: Arc<dyn Fn(&str) + Send + Sync>,
+    parental_guard: Arc<ParentalGuard>,
+    on_block: DnsBlockCallback,
 ) -> Result<DnsSinkholeHandle, OmniBlockError> {
     let std_socket = std::net::UdpSocket::bind("127.0.0.1:0")?;
     std_socket.set_nonblocking(true)?;
@@ -79,9 +83,10 @@ pub fn start_dns_sinkhole(
                     let res = resolver.clone();
                     let doh = doh_client.clone();
                     let eng = filter_engine.clone();
+                    let par = parental_guard.clone();
                     let cb = on_block.clone();
                     tokio::spawn(async move {
-                        if let Some(reply) = handle_dns_packet(&packet, &res, &doh, &eng, &cb).await {
+                        if let Some(reply) = handle_dns_packet(&packet, &res, &doh, &eng, &par, &cb).await {
                             let _ = sock.send_to(&reply, peer).await;
                         }
                     });
@@ -98,7 +103,8 @@ async fn handle_dns_packet(
     resolver: &TokioAsyncResolver,
     doh_client: &reqwest::Client,
     filter_engine: &FilterEngine,
-    on_block: &Arc<dyn Fn(&str) + Send + Sync>,
+    parental_guard: &ParentalGuard,
+    on_block: &DnsBlockCallback,
 ) -> Option<Vec<u8>> {
     let req = Message::from_bytes(packet).ok()?;
     let query = req.queries().first()?.clone();
@@ -118,9 +124,33 @@ async fn handle_dns_packet(
     let skip_dns_block = crate::net::ca::is_connectivity_or_local_host(&domain)
         || crate::net::ca::is_protected_auth_host(&domain);
     if !skip_dns_block {
+        if parental_guard.check_host(&domain).is_some() {
+            on_block(&domain, "parental");
+            resp.set_response_code(ResponseCode::NoError);
+            match qtype {
+                RecordType::A => {
+                    resp.add_answer(Record::from_rdata(
+                        query.name().clone(),
+                        60,
+                        RData::A(A(Ipv4Addr::UNSPECIFIED)),
+                    ));
+                }
+                RecordType::AAAA => {
+                    resp.add_answer(Record::from_rdata(
+                        query.name().clone(),
+                        60,
+                        RData::AAAA(AAAA(Ipv6Addr::UNSPECIFIED)),
+                    ));
+                }
+                _ => {
+                    resp.set_response_code(ResponseCode::NXDomain);
+                }
+            }
+            return resp.to_bytes().ok();
+        }
         if let Ok(check) = filter_engine.check_url(&url_to_check, &url_to_check, "document") {
             if check.matched {
-                on_block(&domain);
+                on_block(&domain, "ads");
                 resp.set_response_code(ResponseCode::NoError);
                 match qtype {
                     RecordType::A => {

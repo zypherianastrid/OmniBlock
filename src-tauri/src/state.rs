@@ -9,6 +9,7 @@ use crate::engine::FilterEngine;
 use crate::net::ca::CaManager;
 use crate::net::dns::DnsSinkholeHandle;
 use crate::net::proxy::{ProxyHandle, ProxyRuntimeFlags};
+use crate::parental::ParentalGuard;
 
 /// Jam sesi monotonik yang otomatis berhenti saat proteksi dijeda dan melanjutkan
 /// tanpa lonjakan detik saat diaktifkan kembali.
@@ -54,7 +55,9 @@ pub struct AppState {
     pub data_dir: PathBuf,
     pub ca_dir: PathBuf,
     pub filter_cache_dir: PathBuf,
+    pub parental_cache_dir: PathBuf,
     pub filter_engine: Arc<FilterEngine>,
+    pub parental_guard: Arc<ParentalGuard>,
     pub ca_manager: Arc<CaManager>,
     pub proxy_flags: Arc<RwLock<ProxyRuntimeFlags>>,
     pub proxy_handle: Arc<Mutex<Option<ProxyHandle>>>,

@@ -30,8 +30,7 @@ const ADGUARD_POPUP_BLOCKER_JS: &str = include_str!("../../../extension/chromium
 const ADBLOCK_BYPASS_JS: &str = include_str!("../../../extension/chromium/adblock_bypass.js");
 const YT_ADBLOCK_JS: &str = include_str!("../../../extension/chromium/yt_adblock.js");
 const META_ADBLOCK_JS: &str = include_str!("../../../extension/chromium/meta_adblock.js");
-const PINTEREST_ADBLOCK_JS: &str =
-    include_str!("../../../extension/chromium/pinterest_adblock.js");
+const PINTEREST_ADBLOCK_JS: &str = include_str!("../../../extension/chromium/pinterest_adblock.js");
 static GUARD_SCRIPT_BUNDLE: OnceLock<Bytes> = OnceLock::new();
 static YT_STEALTH_BUNDLE: OnceLock<String> = OnceLock::new();
 static META_STEALTH_BUNDLE: OnceLock<String> = OnceLock::new();
@@ -471,6 +470,7 @@ use crate::net::ca::{
 };
 use crate::net::process_map::{lookup_exe_name_by_pid, lookup_pid_by_local_port};
 use crate::net::system_proxy::clear_stale_loopback_proxy;
+use crate::parental::{render_parental_block_page, ParentalGuard};
 
 #[derive(Debug, Clone, Default)]
 pub struct ProxyRuntimeFlags {
@@ -487,6 +487,7 @@ pub struct ProxyRuntimeFlags {
     pub scope_browsers: bool,
     pub scope_system: bool,
     pub disabled_exes: HashSet<String>,
+    pub language: String,
 }
 
 impl ProxyRuntimeFlags {
@@ -1022,6 +1023,7 @@ impl Resolve for DohDnsResolver {
 
 pub fn start_proxy(
     filter_engine: Arc<FilterEngine>,
+    parental_guard: Arc<ParentalGuard>,
     ca_manager: Arc<CaManager>,
     flags: Arc<parking_lot::RwLock<ProxyRuntimeFlags>>,
     on_stat: StatEventCallback,
@@ -1094,6 +1096,7 @@ pub fn start_proxy(
                     let Ok((stream, peer)) = accepted else { continue };
                     let _ = stream.set_nodelay(true);
                     let eng = filter_engine.clone();
+                    let par = parental_guard.clone();
                     let ca = ca_manager.clone();
                     let fl = flags.clone();
                     let cb = on_stat.clone();
@@ -1114,6 +1117,7 @@ pub fn start_proxy(
                                 port,
                                 client_id.clone(),
                                 eng.clone(),
+                                par.clone(),
                                 ca.clone(),
                                 fl.clone(),
                                 cb.clone(),
@@ -1159,6 +1163,7 @@ async fn handle_proxy_request(
     proxy_port: u16,
     client_id: ClientIdentity,
     filter_engine: Arc<FilterEngine>,
+    parental_guard: Arc<ParentalGuard>,
     ca_manager: Arc<CaManager>,
     flags: Arc<parking_lot::RwLock<ProxyRuntimeFlags>>,
     on_stat: StatEventCallback,
@@ -1254,6 +1259,30 @@ async fn handle_proxy_request(
                 .unwrap_or_else(|_| empty_response()));
         }
 
+        let is_parental_exempt =
+            is_connectivity_or_local_host(&host) || is_protected_auth_host(&host);
+        if !is_parental_exempt {
+            if let Some(hit) = parental_guard.check_host(&host) {
+                on_stat(
+                    "parental",
+                    &host,
+                    &client_id.app_name,
+                    &client_id.exe_lower,
+                    true,
+                    18_432,
+                );
+                return Ok(Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .header("content-type", "text/plain; charset=utf-8")
+                    .header("cache-control", "no-store")
+                    .body(full_body(Bytes::from(format!(
+                        "Blocked by OmniBlock Parental Control ({})",
+                        hit.reason
+                    ))))
+                    .unwrap_or_else(|_| empty_response()));
+            }
+        }
+
         let net_filter_active = flags.read().has_active_filters();
         let is_safe_host = is_connectivity_or_local_host(&host)
             || is_protected_auth_host(&host)
@@ -1339,6 +1368,7 @@ async fn handle_proxy_request(
                             Ok(tls_stream) => {
                                 let io = TokioIo::new(tls_stream);
                                 let eng = filter_engine.clone();
+                                let par = parental_guard.clone();
                                 let fl = flags.clone();
                                 let cb = on_stat.clone();
                                 let cli = http_client.clone();
@@ -1362,6 +1392,7 @@ async fn handle_proxy_request(
                                             auth.clone(),
                                             cid.clone(),
                                             eng.clone(),
+                                            par.clone(),
                                             fl.clone(),
                                             cb.clone(),
                                             cli.clone(),
@@ -1460,6 +1491,39 @@ async fn handle_proxy_request(
     let req_type = infer_request_type(req.headers(), req.uri().path());
     let source = resolve_filter_source(req_type, req.headers(), &uri_str).to_string();
 
+    let is_parental_exempt = is_connectivity_or_local_host(&host) || is_protected_auth_host(&host);
+    if !is_parental_exempt {
+        if let Some(hit) = parental_guard.check_host(&host) {
+            on_stat(
+                "parental",
+                &host,
+                &client_id.app_name,
+                &client_id.exe_lower,
+                true,
+                16_384,
+            );
+            if req_type == "document" {
+                let lang = flags.read().language.clone();
+                let html = render_parental_block_page(&host, &hit, &lang);
+                return Ok(Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .header("content-type", "text/html; charset=utf-8")
+                    .header("cache-control", "no-store")
+                    .body(full_body(Bytes::from(html)))
+                    .unwrap_or_else(|_| empty_response()));
+            }
+            return Ok(Response::builder()
+                .status(StatusCode::FORBIDDEN)
+                .header("content-type", "text/plain; charset=utf-8")
+                .header("cache-control", "no-store")
+                .body(full_body(Bytes::from(format!(
+                    "Blocked by OmniBlock Parental Control ({})",
+                    hit.reason
+                ))))
+                .unwrap_or_else(|_| empty_response()));
+        }
+    }
+
     let origin_hdr = req
         .headers()
         .get("origin")
@@ -1540,6 +1604,7 @@ async fn handle_mitm_http(
     authority: String,
     client_id: ClientIdentity,
     filter_engine: Arc<FilterEngine>,
+    parental_guard: Arc<ParentalGuard>,
     flags: Arc<parking_lot::RwLock<ProxyRuntimeFlags>>,
     on_stat: StatEventCallback,
     http_client: reqwest::Client,
@@ -1620,6 +1685,39 @@ async fn handle_mitm_http(
     }
     let req_type = infer_request_type(req.headers(), req.uri().path());
     let source = resolve_filter_source(req_type, req.headers(), &full_url).to_string();
+
+    let is_parental_exempt = is_connectivity_or_local_host(&host) || is_protected_auth_host(&host);
+    if !is_parental_exempt {
+        if let Some(hit) = parental_guard.check_host(&host) {
+            on_stat(
+                "parental",
+                &host,
+                &client_id.app_name,
+                &client_id.exe_lower,
+                true,
+                24_576,
+            );
+            if req_type == "document" {
+                let lang = flags.read().language.clone();
+                let html = render_parental_block_page(&host, &hit, &lang);
+                return Ok(Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .header("content-type", "text/html; charset=utf-8")
+                    .header("cache-control", "no-store")
+                    .body(full_body(Bytes::from(html)))
+                    .unwrap_or_else(|_| empty_response()));
+            }
+            return Ok(Response::builder()
+                .status(StatusCode::FORBIDDEN)
+                .header("content-type", "text/plain; charset=utf-8")
+                .header("cache-control", "no-store")
+                .body(full_body(Bytes::from(format!(
+                    "Blocked by OmniBlock Parental Control ({})",
+                    hit.reason
+                ))))
+                .unwrap_or_else(|_| empty_response()));
+        }
+    }
 
     let origin_hdr = req
         .headers()
@@ -1766,9 +1864,17 @@ fn is_instagram_social_host(host: &str) -> bool {
 
 fn is_pinterest_host(host: &str) -> bool {
     let lower = host.trim().to_ascii_lowercase();
-    if ["ads.", "business.", "developers.", "analytics.", "help.", "policy.", "about."]
-        .iter()
-        .any(|p| lower.starts_with(p))
+    if [
+        "ads.",
+        "business.",
+        "developers.",
+        "analytics.",
+        "help.",
+        "policy.",
+        "about.",
+    ]
+    .iter()
+    .any(|p| lower.starts_with(p))
     {
         return false;
     }
@@ -2627,7 +2733,14 @@ mod tests {
                 }
             });
 
-        let handle = start_proxy(engine, ca_mgr, flags, on_stat).expect("start_proxy");
+        let handle = start_proxy(
+            engine,
+            Arc::new(ParentalGuard::new()),
+            ca_mgr,
+            flags,
+            on_stat,
+        )
+        .expect("start_proxy");
         let proxy_addr = format!("127.0.0.1:{}", handle.port);
 
         // 1. Verifikasi endpoint /proxy.pac
@@ -2773,7 +2886,8 @@ mod tests {
             ..Default::default()
         }));
         let cb: StatEventCallback = Arc::new(|_, _, _, _, _, _| {});
-        let handle = start_proxy(engine, ca_mgr, flags, cb).expect("start_proxy");
+        let handle = start_proxy(engine, Arc::new(ParentalGuard::new()), ca_mgr, flags, cb)
+            .expect("start_proxy");
 
         let upstream = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let up_port = upstream.local_addr().expect("addr").port();
@@ -2999,6 +3113,7 @@ mod tests {
 
         let handle = start_proxy(
             engine,
+            Arc::new(ParentalGuard::new()),
             ca_manager,
             flags.clone(),
             Arc::new(|_, _, _, _, _, _| {}),
@@ -3155,8 +3270,14 @@ mod tests {
             ..Default::default()
         }));
 
-        let handle = start_proxy(engine, ca_manager, flags, Arc::new(|_, _, _, _, _, _| {}))
-            .expect("start proxy");
+        let handle = start_proxy(
+            engine,
+            Arc::new(ParentalGuard::new()),
+            ca_manager,
+            flags,
+            Arc::new(|_, _, _, _, _, _| {}),
+        )
+        .expect("start proxy");
 
         // 1. static.doubleclick.net/instream/ad_status.js -> 200 OK with google_ad_status = 1
         let mut cli1 = TcpStream::connect(("127.0.0.1", handle.port))
@@ -3395,6 +3516,7 @@ mod tests {
                             auth.clone(),
                             ClientIdentity::default(),
                             eng2.clone(),
+                            Arc::new(ParentalGuard::new()),
                             fl2.clone(),
                             Arc::new(|_, _, _, _, _, _| {}),
                             http_client.clone(),
@@ -3600,5 +3722,103 @@ mod tests {
                 && ig.contains("currentScript.remove"),
             "Instagram HTML must inject dedicated meta_adblock.js + CSS without generic adblock_bypass"
         );
+    }
+
+    #[tokio::test]
+    async fn proxy_enforces_parental_blocks_even_when_adblock_flags_are_off() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let dir = std::env::temp_dir().join(format!(
+            "omniblock_proxy_parental_{}",
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let ca_dir = dir.join("ca");
+        let p_cache = dir.join("parental_cache");
+        std::fs::create_dir_all(&p_cache).expect("parental cache");
+        let conn = crate::db::init_db(&dir.join("test.db")).expect("db init");
+        let guard = Arc::new(ParentalGuard::new());
+        crate::parental::save_parental_config(
+            &conn,
+            &guard,
+            &crate::parental::ParentalConfigInput {
+                enabled: true,
+                block_facebook: true,
+                block_twitter_x: true,
+                block_adult: true,
+                custom_block_domains: String::new(),
+                allow_domains: String::new(),
+            },
+            None,
+        )
+        .expect("enable parental");
+        crate::parental::rebuild_parental_guard(&conn, &p_cache, &guard).expect("rebuild");
+
+        let engine = Arc::new(FilterEngine::new());
+        let ca_manager = Arc::new(CaManager::load_or_create(&ca_dir).expect("ca"));
+        let flags = Arc::new(parking_lot::RwLock::new(ProxyRuntimeFlags {
+            language: "id".to_string(),
+            ..Default::default()
+        }));
+        let recorded = Arc::new(parking_lot::Mutex::new(Vec::<(String, String)>::new()));
+        let rec_cb = recorded.clone();
+        let handle = start_proxy(
+            engine,
+            guard,
+            ca_manager,
+            flags,
+            Arc::new(move |cat, dom, _, _, blocked, _| {
+                if blocked {
+                    rec_cb.lock().push((cat.to_string(), dom.to_string()));
+                }
+            }),
+        )
+        .expect("start_proxy");
+
+        for target in [
+            "www.facebook.com:443",
+            "static.xx.fbcdn.net:443",
+            "x.com:443",
+            "mobile.twitter.com:443",
+            "pornhub.com:443",
+        ] {
+            let mut s = TcpStream::connect(("127.0.0.1", handle.port))
+                .await
+                .expect("connect");
+            let req = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n");
+            s.write_all(req.as_bytes()).await.expect("write");
+            let mut buf = vec![0u8; 1024];
+            let n = s.read(&mut buf).await.expect("read");
+            let txt = String::from_utf8_lossy(&buf[..n]);
+            assert!(
+                txt.contains("403 Forbidden") && txt.contains("Parental Control"),
+                "Expected parental 403 for {target}, got: {txt}"
+            );
+        }
+
+        // Plain HTTP document visit returns styled HTML parental block page
+        let mut s = TcpStream::connect(("127.0.0.1", handle.port))
+            .await
+            .expect("connect http");
+        let http_req = "GET http://bokep.id/ HTTP/1.1\r\nHost: bokep.id\r\nAccept: text/html\r\nConnection: close\r\n\r\n";
+        s.write_all(http_req.as_bytes()).await.expect("write http");
+        let mut buf = Vec::new();
+        s.read_to_end(&mut buf).await.expect("read http");
+        let txt = String::from_utf8_lossy(&buf);
+        assert!(
+            txt.contains("403 Forbidden")
+                && txt.contains("text/html")
+                && txt.contains("Situs ini diblokir")
+                && txt.contains("bokep.id"),
+            "Expected parental HTML block page for bokep.id, got: {txt}"
+        );
+
+        let hits = recorded.lock();
+        assert_eq!(hits.len(), 6);
+        assert!(hits.iter().all(|(cat, _)| cat == "parental"));
+        drop(hits);
+
+        handle.stop();
+        drop(conn);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

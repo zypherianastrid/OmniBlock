@@ -34,6 +34,13 @@ use crate::net::dns::{start_dns_sinkhole, DnsSinkholeHandle};
 use crate::net::proxy::{start_proxy, ProxyHandle, ProxyRuntimeFlags};
 use crate::net::service::{query_service_status, ServiceStatus};
 use crate::net::system_proxy::{clear_stale_loopback_proxy, set_system_pac};
+use crate::parental::{
+    delete_custom_parental_list, import_parental_list_from_text, load_parental_config,
+    query_parental_state, rebuild_parental_guard, remove_parental_pin, save_parental_config,
+    set_parental_list_enabled, set_parental_pin, sync_parental_lists, verify_parental_pin,
+    ParentalConfigInput, ParentalConfigView, ParentalGuard, ParentalListEntry,
+    ParentalListSyncSummary, ParentalStateSnapshot, ParentalUrlCheckResult,
+};
 use crate::profiles::{
     create_profile, delete_profile, get_active_profile, list_profiles, update_profile, Profile,
 };
@@ -103,10 +110,12 @@ pub async fn save_settings(
 ) -> Result<AppSettings, OmniBlockError> {
     let db = state.db.clone();
     let silent_flag = state.silent_mode.clone();
+    let proxy_flags = state.proxy_flags.clone();
     let saved = run_blocking(move || {
         let conn = db.lock();
         let out = save_settings_to_db(&conn, &settings)?;
         silent_flag.store(out.silent_mode, Ordering::Relaxed);
+        proxy_flags.write().language = out.language.clone();
         Ok(out)
     })
     .await?;
@@ -124,6 +133,289 @@ pub async fn save_settings(
 
     let _ = app.emit("settings-changed", &saved);
     Ok(saved)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_parental_state(
+    state: State<'_, AppState>,
+) -> Result<ParentalStateSnapshot, OmniBlockError> {
+    let db = state.db.clone();
+    let guard = state.parental_guard.clone();
+    run_blocking(move || {
+        let conn = db.lock();
+        query_parental_state(&conn, &guard)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_parental_config_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    config: ParentalConfigInput,
+    pin: Option<String>,
+) -> Result<ParentalStateSnapshot, OmniBlockError> {
+    let ctx = RuntimeContext::from_state(&state);
+    let app_for_block = app.clone();
+    let snapshot = run_blocking(move || {
+        let (prot_cfg, snap, should_sync) = {
+            let conn = ctx.db.lock();
+            let prev = load_parental_config(&conn)?;
+            let updated =
+                save_parental_config(&conn, &ctx.parental_guard, &config, pin.as_deref())?;
+            rebuild_parental_guard(&conn, &ctx.parental_cache_dir, &ctx.parental_guard)?;
+            let prot_cfg = load_protection_config(&conn)?;
+            let snap = query_parental_state(&conn, &ctx.parental_guard)?;
+            let should_sync =
+                updated.enabled && updated.block_adult && (!prev.enabled || !prev.block_adult);
+            (prot_cfg, snap, should_sync)
+        };
+        apply_protection_runtime_ctx(&app_for_block, &ctx, &prot_cfg)?;
+        let _ = app_for_block.emit("parental-updated", ());
+        Ok((snap, should_sync))
+    })
+    .await?;
+
+    if snapshot.1 {
+        let app_bg = app.clone();
+        let db_bg = state.db.clone();
+        let cache_bg = state.parental_cache_dir.clone();
+        let guard_bg = state.parental_guard.clone();
+        tauri::async_runtime::spawn(async move {
+            if sync_parental_lists(db_bg, cache_bg, guard_bg, true)
+                .await
+                .is_ok()
+            {
+                let _ = app_bg.emit("parental-updated", ());
+            }
+        });
+    }
+
+    Ok(snapshot.0)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_parental_pin_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    current_pin: Option<String>,
+    new_pin: String,
+) -> Result<ParentalConfigView, OmniBlockError> {
+    let db = state.db.clone();
+    let guard = state.parental_guard.clone();
+    let out = run_blocking(move || {
+        let conn = db.lock();
+        set_parental_pin(&conn, &guard, current_pin.as_deref(), &new_pin)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(out)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_parental_pin_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    current_pin: String,
+) -> Result<ParentalConfigView, OmniBlockError> {
+    let db = state.db.clone();
+    let guard = state.parental_guard.clone();
+    let out = run_blocking(move || {
+        let conn = db.lock();
+        remove_parental_pin(&conn, &guard, &current_pin)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(out)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn verify_parental_pin_cmd(
+    state: State<'_, AppState>,
+    pin: String,
+) -> Result<bool, OmniBlockError> {
+    let db = state.db.clone();
+    let guard = state.parental_guard.clone();
+    run_blocking(move || {
+        let conn = db.lock();
+        verify_parental_pin(&conn, &guard, &pin)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn toggle_parental_list_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+    pin: Option<String>,
+) -> Result<ParentalStateSnapshot, OmniBlockError> {
+    let db = state.db.clone();
+    let cache_dir = state.parental_cache_dir.clone();
+    let guard = state.parental_guard.clone();
+    let snap = run_blocking(move || {
+        let conn = db.lock();
+        set_parental_list_enabled(&conn, &guard, &id, enabled, pin.as_deref())?;
+        rebuild_parental_guard(&conn, &cache_dir, &guard)?;
+        query_parental_state(&conn, &guard)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(snap)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_all_parental_lists_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+) -> Result<ParentalListSyncSummary, OmniBlockError> {
+    let summary = sync_parental_lists(
+        state.db.clone(),
+        state.parental_cache_dir.clone(),
+        state.parental_guard.clone(),
+        false,
+    )
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(summary)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn import_parental_list_url_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    name: String,
+    region: String,
+    description: String,
+    url: String,
+    pin: Option<String>,
+) -> Result<ParentalListEntry, OmniBlockError> {
+    {
+        let conn = state.db.lock();
+        crate::parental::ensure_pin_authorized(&conn, &state.parental_guard, pin.as_deref())?;
+    }
+    let parsed = crate::validation::validate_remote_filter_url(&url)?;
+    let client = build_http_client()?;
+    let downloaded = download_list_content(&client, parsed.as_str(), None, None).await?;
+    let (body, _, _) = downloaded.ok_or_else(|| {
+        OmniBlockError::System("Server tidak mengembalikan konten daftar parental".to_string())
+    })?;
+
+    let db = state.db.clone();
+    let cache_dir = state.parental_cache_dir.clone();
+    let guard = state.parental_guard.clone();
+    let entry = run_blocking(move || {
+        let conn = db.lock();
+        let entry = import_parental_list_from_text(
+            &conn,
+            &cache_dir,
+            &name,
+            &region,
+            &description,
+            parsed.as_str(),
+            &body,
+        )?;
+        rebuild_parental_guard(&conn, &cache_dir, &guard)?;
+        Ok(entry)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(entry)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn import_parental_list_file_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    name: String,
+    region: String,
+    description: String,
+    file_path: String,
+    pin: Option<String>,
+) -> Result<ParentalListEntry, OmniBlockError> {
+    let db = state.db.clone();
+    let cache_dir = state.parental_cache_dir.clone();
+    let guard = state.parental_guard.clone();
+    let entry = run_blocking(move || {
+        let path = std::path::Path::new(file_path.trim());
+        crate::validation::validate_filter_file_size(path)?;
+        let content = std::fs::read_to_string(path)?;
+        let conn = db.lock();
+        crate::parental::ensure_pin_authorized(&conn, &guard, pin.as_deref())?;
+        let entry = import_parental_list_from_text(
+            &conn,
+            &cache_dir,
+            &name,
+            &region,
+            &description,
+            &file_path,
+            &content,
+        )?;
+        rebuild_parental_guard(&conn, &cache_dir, &guard)?;
+        Ok(entry)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(entry)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_parental_list_cmd(
+    app: AppHandle<Wry>,
+    state: State<'_, AppState>,
+    id: String,
+    pin: Option<String>,
+) -> Result<ParentalStateSnapshot, OmniBlockError> {
+    let db = state.db.clone();
+    let cache_dir = state.parental_cache_dir.clone();
+    let guard = state.parental_guard.clone();
+    let snap = run_blocking(move || {
+        let conn = db.lock();
+        delete_custom_parental_list(&conn, &cache_dir, &guard, &id, pin.as_deref())?;
+        rebuild_parental_guard(&conn, &cache_dir, &guard)?;
+        query_parental_state(&conn, &guard)
+    })
+    .await?;
+    let _ = app.emit("parental-updated", ());
+    Ok(snap)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn test_parental_url_cmd(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<ParentalUrlCheckResult, OmniBlockError> {
+    let guard = state.parental_guard.clone();
+    run_blocking(move || {
+        if let Some(hit) = guard.check_url(&url) {
+            Ok(ParentalUrlCheckResult {
+                blocked: true,
+                category: Some(hit.category),
+                reason: Some(hit.reason),
+                matched_rule: Some(hit.matched_rule),
+            })
+        } else {
+            Ok(ParentalUrlCheckResult {
+                blocked: false,
+                category: None,
+                reason: None,
+                matched_rule: None,
+            })
+        }
+    })
+    .await
 }
 
 #[tauri::command]
@@ -586,7 +878,17 @@ pub async fn test_filter_url(
 ) -> Result<UrlTestResult, OmniBlockError> {
     let parsed_url = crate::validation::validate_http_url(&url)?;
     let engine = state.filter_engine.clone();
+    let parental = state.parental_guard.clone();
     run_blocking(move || {
+        if let Some(hit) = parental.check_url(parsed_url.as_str()) {
+            return Ok(UrlTestResult {
+                matched: true,
+                exception: None,
+                filter: Some(format!("[Parental] {} ({})", hit.reason, hit.matched_rule)),
+                important: true,
+                redirect: None,
+            });
+        }
         engine.check_url(parsed_url.as_str(), source_url.trim(), request_type.trim())
     })
     .await
@@ -606,7 +908,9 @@ struct RuntimeContext {
     db: Arc<Mutex<Connection>>,
     data_dir: PathBuf,
     filter_cache_dir: PathBuf,
+    parental_cache_dir: PathBuf,
     filter_engine: Arc<FilterEngine>,
+    parental_guard: Arc<ParentalGuard>,
     ca_manager: Arc<CaManager>,
     proxy_flags: Arc<RwLock<ProxyRuntimeFlags>>,
     proxy_handle: Arc<Mutex<Option<ProxyHandle>>>,
@@ -621,7 +925,9 @@ impl RuntimeContext {
             db: state.db.clone(),
             data_dir: state.data_dir.clone(),
             filter_cache_dir: state.filter_cache_dir.clone(),
+            parental_cache_dir: state.parental_cache_dir.clone(),
             filter_engine: state.filter_engine.clone(),
+            parental_guard: state.parental_guard.clone(),
             ca_manager: state.ca_manager.clone(),
             proxy_flags: state.proxy_flags.clone(),
             proxy_handle: state.proxy_handle.clone(),
@@ -638,7 +944,7 @@ fn sync_proxy_flags_from_parts(
     ca_trusted: &AtomicBool,
     cfg: &ProtectionConfig,
 ) {
-    let (sys_mode, disabled_exes) = {
+    let (sys_mode, disabled_exes, language) = {
         let conn = db.lock();
         let sm = load_system_mode(&conn).ok();
         let disabled = list_apps(&conn)
@@ -647,7 +953,10 @@ fn sync_proxy_flags_from_parts(
             .filter(|a| !a.enabled)
             .map(|a| a.exe_name.to_ascii_lowercase())
             .collect::<std::collections::HashSet<String>>();
-        (sm, disabled)
+        let lang = load_settings(&conn)
+            .map(|s| s.language)
+            .unwrap_or_else(|_| "id".to_string());
+        (sm, disabled, lang)
     };
     let trusted = ca_trusted.load(Ordering::Relaxed);
     let is_active = cfg.enabled && cfg.paused_until.is_none();
@@ -666,6 +975,7 @@ fn sync_proxy_flags_from_parts(
         scope_browsers: sys_mode.as_ref().map(|s| s.scope_browsers).unwrap_or(true),
         scope_system: sys_mode.as_ref().map(|s| s.scope_system).unwrap_or(true),
         disabled_exes,
+        language,
     };
 }
 
@@ -744,9 +1054,11 @@ fn apply_protection_runtime_ctx<R: tauri::Runtime>(
     sync_proxy_flags_from_parts(&ctx.db, &ctx.proxy_flags, &ctx.ca_trusted, cfg);
 
     let is_active = cfg.enabled && cfg.paused_until.is_none();
-    ctx.session_clock.lock().set_running(is_active);
+    let parental_active = ctx.parental_guard.is_enabled();
+    let should_run_runtime = is_active || parental_active;
+    ctx.session_clock.lock().set_running(should_run_runtime);
 
-    if is_active {
+    if should_run_runtime {
         if ctx.proxy_handle.lock().is_none() {
             let stat_tx = spawn_batched_stat_writer(app.clone(), ctx.db.clone());
             let on_stat = Arc::new(
@@ -768,6 +1080,7 @@ fn apply_protection_runtime_ctx<R: tauri::Runtime>(
             );
             let proxy = start_proxy(
                 ctx.filter_engine.clone(),
+                ctx.parental_guard.clone(),
                 ctx.ca_manager.clone(),
                 ctx.proxy_flags.clone(),
                 on_stat,
@@ -778,19 +1091,24 @@ fn apply_protection_runtime_ctx<R: tauri::Runtime>(
             set_system_pac(port)?;
         }
 
-        if cfg.dns_blocker && ctx.dns_handle.lock().is_none() {
+        let need_dns = (is_active && cfg.dns_blocker) || parental_active;
+        if need_dns && ctx.dns_handle.lock().is_none() {
             let db_for_dns = ctx.db.clone();
             let app_for_dns = app.clone();
-            let on_dns_block = Arc::new(move |domain: &str| {
+            let on_dns_block = Arc::new(move |domain: &str, category: &str| {
                 {
                     let conn = db_for_dns.lock();
-                    let _ = record_stat(&conn, "ads", domain, true, 4096);
+                    let _ = record_stat(&conn, category, domain, true, 4096);
                 }
                 let _ = app_for_dns.emit("stats-updated", ());
             });
-            let dns = start_dns_sinkhole(ctx.filter_engine.clone(), on_dns_block)?;
+            let dns = start_dns_sinkhole(
+                ctx.filter_engine.clone(),
+                ctx.parental_guard.clone(),
+                on_dns_block,
+            )?;
             *ctx.dns_handle.lock() = Some(dns);
-        } else if !cfg.dns_blocker {
+        } else if !need_dns {
             if let Some(dns) = ctx.dns_handle.lock().take() {
                 dns.stop();
             }

@@ -49,7 +49,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const appInfo = useSettingsStore((s) => s.appInfo);
-  const version = appInfo?.version ?? '1.2.0';
+  const version = appInfo?.version ?? '1.3.0';
   const activeProfileId = appInfo?.activeProfile.id ?? '';
   const profileName = appInfo?.activeProfile.name ?? t('shell.profileName');
   const profileAvatar = appInfo?.activeProfile.avatar ?? '';
@@ -108,6 +108,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       icon: 'shield' as const,
     },
     {
+      id: 'parental',
+      path: '/parental',
+      label: t('shell.nav.parental'),
+      icon: 'lock' as const,
+    },
+    {
       id: 'apps',
       path: '/apps',
       label: t('shell.nav.apps'),
@@ -156,6 +162,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
         group: t('shell.searchGroupPages'),
         description: t('protectionPage.subtitle'),
         onSelect: () => navigate('/protection'),
+      },
+      {
+        id: 'page-parental',
+        label: t('shell.nav.parental'),
+        group: t('shell.searchGroupPages'),
+        description: t('parentalPage.subtitle'),
+        onSelect: () => navigate('/parental'),
       },
       {
         id: 'page-apps',

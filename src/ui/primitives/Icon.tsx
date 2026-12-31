@@ -72,7 +72,9 @@ export type OmniBlockIconName =
   | 'book-open'
   | 'life-buoy'
   | 'info'
-  | 'bell-off';
+  | 'bell-off'
+  | 'key'
+  | 'unlock';
 
 export interface IconProps extends React.SVGAttributes<SVGSVGElement> {
   name: OmniBlockIconName;
@@ -586,6 +588,18 @@ export const Icon = React.forwardRef<SVGSVGElement, IconProps>(
         {name === 'bell-off' && (
           <>
             <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H4l2-2V11c0-.9.2-1.7.6-2.5M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20" />
+          </>
+        )}
+        {name === 'key' && (
+          <>
+            <circle cx="8" cy="15" r="4" />
+            <path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2" />
+          </>
+        )}
+        {name === 'unlock' && (
+          <>
+            <rect x="5" y="11" width="14" height="9" rx="2.5" />
+            <path d="M8 11V8a4 4 0 0 1 7.6-1.7" />
           </>
         )}
       </svg>
